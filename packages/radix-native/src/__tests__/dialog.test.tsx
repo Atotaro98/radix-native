@@ -36,6 +36,13 @@ describe('Dialog (base-dialog.css)', () => {
     expect(onOpenChange).toHaveBeenLastCalledWith(false)
   })
 
+  it.each([[undefined, 0.42 * 20 - 13], [3, 0.42 * 16 - 11]] as const)('Title size %s trims its leading at the start', (size, trim) => {
+    renderWithTheme(
+      <Dialog.Root defaultOpen><Dialog.Content><Dialog.Title size={size}>Edit profile</Dialog.Title></Dialog.Content></Dialog.Root>,
+    )
+    expect(flat(screen.getByText('Edit profile')).marginTop).toBeCloseTo(trim)
+  })
+
   it.each([[1, 12], [2, 16], [3, 24], [4, 32]] as const)('size %i content padding is %ipx', (size, padding) => {
     renderWithTheme(<Example defaultOpen size={size} />)
     expect(flat(screen.getByTestId('content'))).toMatchObject({ padding, maxWidth: 600, width: '100%' })

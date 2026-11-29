@@ -5,7 +5,7 @@ import { useTextStyle } from '../../hooks/useTextStyle'
 import type { WeightIntent } from '../../utils/textStyle'
 import type { TextSize } from '../typography/Text'
 import { renderContentText } from './contentText'
-import { tint } from './tint'
+import { isLibraryComponent, tint } from './tint'
 
 export interface ControlLabelProps {
   /** Font size step of the label text. */
@@ -22,6 +22,8 @@ export interface ControlLabelProps {
   truncate?: boolean
   /** Text color; icons without their own `color` get it too. */
   color?: string
+  /** Opacity of the icons (everything in the row that is not text or one of the library's components). */
+  iconOpacity?: number
   maxFontSizeMultiplier?: number
   children?: React.ReactNode
 }
@@ -35,7 +37,7 @@ export interface ControlLabelProps {
  *   control is narrower than its label (unless `truncate` is off).
  * - Icons receive `color` only when they don't set it themselves (`tint`).
  */
-export function ControlLabel({ size, weight, letterSpacingEm, truncate = true, color, maxFontSizeMultiplier, children }: ControlLabelProps) {
+export function ControlLabel({ size, weight, letterSpacingEm, truncate = true, color, iconOpacity, maxFontSizeMultiplier, children }: ControlLabelProps) {
   const text = useTextStyle({ size, weight, letterSpacingEm, color, compact: true, truncate, maxFontSizeMultiplier })
 
   return (
@@ -43,7 +45,11 @@ export function ControlLabel({ size, weight, letterSpacingEm, truncate = true, c
       {renderContentText(
         children,
         (value) => <RNText style={text.style} {...text.textProps}>{value}</RNText>,
-        (element) => tint(element, color),
+        (element) => {
+          const icon = tint(element, color)
+          if (iconOpacity === undefined || isLibraryComponent(element.type)) return icon
+          return <View style={{ opacity: iconOpacity }}>{icon}</View>
+        },
       )}
     </>
   )

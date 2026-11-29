@@ -206,12 +206,9 @@ export function createDialog({ alert, name }: { alert: boolean; name: string }) 
   Content.displayName = `${name}.Content`
 
   /** Heading size 5, margin-bottom space-3, leading trimmed above the first line (Radix `trim="start"`). */
-  function Title({ size = 5, mb = 3, style, ...rest }: HeadingProps) {
+  function Title({ size = 5, mb = 3, trim = 'start', ...rest }: HeadingProps) {
     useDialog('Title')
-    const metrics = useMetrics()
-    // trim start: 0.42em − line-height / 2 (size 5: 20px / 26px), scaled
-    const trim = (0.42 * 20 - 26 / 2) * metrics.scaling
-    return <Heading size={size} mb={mb} style={[size === 5 ? { marginTop: trim } : undefined, style]} {...rest} />
+    return <Heading size={size} mb={mb} trim={trim} {...rest} />
   }
   Title.displayName = `${name}.Title`
 

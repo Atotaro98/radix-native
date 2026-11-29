@@ -150,7 +150,8 @@ describe('TextField.Slot (text-field.css .rt-TextFieldSlot)', () => {
       </TextField>,
     )
     const container = StyleSheet.flatten(screen.getByPlaceholderText('Search').parent!.parent!.props.style)
-    expect(container).toMatchObject({ flexDirection: 'row', paddingLeft: 12, paddingRight: 0 })
+    // --text-field-padding: calc(var(--space-3) - var(--text-field-border-width))
+    expect(container).toMatchObject({ flexDirection: 'row', paddingLeft: 11, paddingRight: 0, borderWidth: 1 })
     const slot = StyleSheet.flatten(screen.getByTestId('slot').props.style)
     expect(slot).toMatchObject({ gap: 12, paddingLeft: 12, paddingRight: 12, marginRight: -1 })
   })

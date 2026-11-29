@@ -75,15 +75,19 @@ export function Badge({
   const colors = useVariantColors('badge', { variant, color, highContrast })
 
   // ─── Styles ─────────────────────────────────────────────────────────────
-  const containerStyle = useMemo<ViewStyle>(() => ({
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: resolvedHeight,
-    paddingHorizontal: resolvedPaddingX,
-    gap: resolvedGap,
-    ...paintSurface(colors, borderRadius).style,
-    ...margins,
-  }), [resolvedHeight, resolvedPaddingX, resolvedGap, colors, borderRadius, margins])
+  const containerStyle = useMemo<ViewStyle>(() => {
+    const surface = paintSurface(colors, borderRadius)
+    return {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: resolvedHeight,
+      // Radix draws the border as an inset box-shadow: it takes its 1px from the padding
+      paddingHorizontal: resolvedPaddingX - surface.borderWidth,
+      gap: resolvedGap,
+      ...surface.style,
+      ...margins,
+    }
+  }, [resolvedHeight, resolvedPaddingX, resolvedGap, colors, borderRadius, margins])
 
   return (
     <View style={[containerStyle, style]} {...rest}>

@@ -7,11 +7,12 @@ import { useMargins } from '../../hooks/useMargins'
 import { useTextStyle } from '../../hooks/useTextStyle'
 import type { RadiusToken, RadiusLevel } from '../../tokens/radius'
 import type { AccentColor } from '../../tokens/colors/types'
-import type { FontSizeToken } from '../../tokens/typography'
+import { letterSpacingEm, type FontSizeToken } from '../../tokens/typography'
 import type { MarginProps } from '../../types/marginProps'
 import type { NativeViewProps } from '../../types/nativeProps'
 import { useSkeletonRadius } from '../feedback/SkeletonContext'
 import { renderContentText } from '../internal/contentText'
+import { tint } from '../internal/tint'
 import type { AvatarVariant } from '../../utils/variantPalette'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -55,6 +56,10 @@ const SIZE_FONT_ONE: Record<AvatarSize, FontSizeToken> = {
 }
 /** Font-size token for 2-letter fallbacks (smaller). */
 const SIZE_FONT_TWO: Record<AvatarSize, FontSizeToken> = {
+  1: 1, 2: 2, 3: 3, 4: 4, 5: 6, 6: 7, 7: 7, 8: 8, 9: 9,
+}
+/** .rt-AvatarRoot:where(.rt-r-size-N) letter-spacing: var(--letter-spacing-1/2/3/4/6/7/7/8/9), whatever the letter count. */
+const SIZE_LETTER_SPACING: Record<AvatarSize, FontSizeToken> = {
   1: 1, 2: 2, 3: 3, 4: 4, 5: 6, 6: 7, 7: 7, 8: 8, 9: 9,
 }
 const SIZE_RADIUS_LEVEL: Record<AvatarSize, RadiusLevel> = {
@@ -133,10 +138,12 @@ export function Avatar({
 
   // Initials sit in a fixed-size box (not minHeight), so they never scale with
   // the accessibility font size: Font scaling cap fixed at 1.
+  // Radix (`rt-one-letter` / `rt-two-letters`): counted on a string fallback only
   const letterCount = typeof fallback === 'string' ? fallback.length : 0
   const text = useTextStyle({
     size: letterCount === 2 ? SIZE_FONT_TWO[size] : SIZE_FONT_ONE[size],
     weight: 'medium',
+    letterSpacingEm: letterSpacingEm[SIZE_LETTER_SPACING[size]],
     lineHeight: 'tight',
     color: colors.text,
     maxFontSizeMultiplier: 1,
@@ -153,7 +160,7 @@ export function Avatar({
         renderContentText(
           fallback,
           (value) => <RNText {...text.textProps} style={textStyle}>{value}</RNText>,
-          (element) => React.cloneElement(element as React.ReactElement<{ color?: string }>, { color: colors.text }),
+          (element) => tint(element, colors.text),
         )
       )}
 

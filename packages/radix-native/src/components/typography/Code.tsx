@@ -11,6 +11,7 @@ import type { NativeTextProps } from '../../types/nativeProps'
 import type { MarginProps } from '../../types/marginProps'
 import type { CodeVariant } from '../../utils/variantPalette'
 import { paintSurface } from '../internal/surface'
+import { useSurroundingColor } from './TextContext'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -22,7 +23,7 @@ export interface CodeProps extends NativeTextProps, MarginProps {
   /**
    * Visual style.
    * 'soft'    → light accent background, accent-a11 text (default)
-   * 'solid'   → filled accent-9 background, contrast text
+   * 'solid'   → filled accent-a9 background, contrast text
    * 'outline' → transparent background with accent border
    * 'ghost'   → no background, no border
    */
@@ -64,16 +65,25 @@ export function Code({
   const margins = useMargins({ m, mx, my, mt, mr, mb, ml })
 
   // ─── Colors ─────────────────────────────────────────────────────────────────
-  const colors = useVariantColors('code', { variant, color, highContrast })
-  // Ghost without a color has none of its own: it inherits from the parent text, else body text.
+  // A Code without `color` works in the surrounding text's accent (the `--accent-*` variables cascade).
+  // Ghost without one has no color of its own (it inherits from the parent text, else body text),
+  // except in high contrast: `:where([data-accent-color]:not(.radix-themes)) &:where(.rt-high-contrast)`
+  const isGhost = variant === 'ghost'
+  const around = useSurroundingColor()
+  const accentColor = color ?? (!isGhost || highContrast ? around.color : undefined)
+  const colors = useVariantColors('code', { variant, color: accentColor, highContrast })
 
   // ─── Text style ──────────────────────────────────────────────────────────────
   // Radix `--code-*`: 0.95em of the surrounding text (or of the size token when
   // set / standalone), monospace face (`fonts.code`, else system monospace).
+  // code.css `--code-variant-font-size-adjust`: every variant but ghost takes 0.95 of that again
   const text = useTextStyle({
     inline: true,
     role: 'code',
+    accentColor: color,
+    highContrast,
     size,
+    sizeAdjustScale: isGhost ? undefined : 0.95,
     weight,
     lineHeight: 'none',
     color: colors.text,
@@ -83,7 +93,6 @@ export function Code({
     margins,
   })
   // ─── Padding — Radix: 0.1em vertical, 0.25em horizontal. Ghost: no padding.
-  const isGhost = variant === 'ghost'
   const paddingVertical   = isGhost ? 0 : text.em(0.1)
   const paddingHorizontal = isGhost ? 0 : text.em(0.25)
 

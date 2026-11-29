@@ -28,6 +28,13 @@ export type WeightIntent = 'light' | 'regular' | 'medium' | 'bold'
  */
 export type LineHeightScale = 'body' | 'heading' | 'tight' | 'none'
 
+/** Radix `trim`: which side of the text loses its leading (the space a line adds around its letters). */
+export type TextTrim = 'normal' | 'start' | 'end' | 'both'
+
+// typography.css --default-leading-trim-start / --default-leading-trim-end (the heading values are the same)
+const LEADING_TRIM_START_EM = 0.42
+const LEADING_TRIM_END_EM = 0.36
+
 /** `truncate` / `wrap` values accepted by text modules. */
 export type TextWrapMode = 'wrap' | 'nowrap' | 'pretty' | 'balance'
 
@@ -104,6 +111,11 @@ export interface TextStyleRequest {
   defaultSize?: FontSizeToken
   /** Overrides the role's size adjustment (e.g. Kbd renders at 0.75em). */
   sizeAdjust?: number
+  /**
+   * Multiplies the role's size adjustment: a variant's own adjustment on top of it
+   * (code.css `--code-variant-font-size-adjust`). Like it, not applied to the same role nested in itself.
+   */
+  sizeAdjustScale?: number
   /** Replaces the size's and role's letter spacing, in em (tab and segmented labels). */
   letterSpacingEm?: number
   /** Weight intent. When omitted the role's weight applies, else the text inherits / stays regular. */
@@ -120,6 +132,8 @@ export interface TextStyleRequest {
   maxFontSizeMultiplier?: number
   truncate?: boolean
   wrap?: TextWrapMode
+  /** Leading trim — like margins, applied only when the text is not nested. Default: `'normal'` (none). */
+  trim?: TextTrim
   /** Margins — applied only when the text is not nested. */
   margins?: ViewStyle
 }
@@ -129,6 +143,8 @@ export interface ParentText {
   fontSize: number
   /** Text role of the surrounding text. The same role nested in itself inherits its size unchanged. */
   role?: TextRole
+  /** Radix `--letter-spacing` as the surrounding text inherits or sets it, in em. Default: 0. */
+  letterSpacingEm?: number
 }
 
 export interface ResolvedTextStyle {
@@ -141,10 +157,24 @@ export interface ResolvedTextStyle {
   }
   /** Font size nested text inherits — the value for `TextContext`. */
   contextFontSize: number
+  /**
+   * Radix `--letter-spacing` for nested text, in em: this text's size letter spacing when it sets a
+   * size (`.rt-r-size-N`), else the one it inherits. A role's own letter spacing is never part of it.
+   */
+  contextLetterSpacingEm: number
   /** Size before the role / sizeAdjust multiplier (the token or parent size). */
   baseFontSize: number
   /** Set when a weight was requested but no face is configured for it. */
   missingFace?: WeightIntent
+  /** The height of one line of this text: its line height, or its own size when it sets none. */
+  lineHeight: number
+  /**
+   * Radix leading trim (`--leading-trim-start` / `-end`): the negative margin that pulls the text's
+   * first line up to its cap height (`0.42em − line-height / 2`) and its last line down to its
+   * baseline (`0.36em − line-height / 2`). Not rounded. For a container that trims its own edge
+   * by its text (DataList); text itself takes the `trim` request.
+   */
+  trim: { start: number; end: number }
   /** A length of `k` em (Radix `Nem`) on this text's own size, rounded to whole pixels. */
   em: (k: number) => number
   /**
@@ -175,7 +205,7 @@ export function resolveTextStyle(
   // nested in itself inherits the size instead of applying its adjustment again.
   // An explicit size token still resolves on its own.
   const sameRole = parent !== null && request.size === undefined && parent.role === (request.role ?? 'default')
-  const adjust = request.sizeAdjust ?? (sameRole ? 1 : role.sizeAdjust)
+  const adjust = request.sizeAdjust ?? (sameRole ? 1 : role.sizeAdjust * (request.sizeAdjustScale ?? 1))
 
   // ─── Size ───────────────────────────────────────────────────────────────────
   // Explicit token, or standalone default → computed from the token scale.
@@ -194,7 +224,10 @@ export function resolveTextStyle(
     }
   } else if (parent && adjust !== 1) {
     resolvedSize = Math.round(parent.fontSize * adjust)
-    metrics = { fontSize: resolvedSize, letterSpacing: (request.letterSpacingEm ?? role.letterSpacingEm) * resolvedSize }
+    // code.css / em.css / quote.css: calc(var(--{role}-letter-spacing) + var(--letter-spacing, …)),
+    // `--letter-spacing` coming from the surrounding `.rt-Text.rt-r-size-N`, in em of this text
+    const spacingEm = request.letterSpacingEm ?? role.letterSpacingEm + (parent.letterSpacingEm ?? 0)
+    metrics = { fontSize: resolvedSize, letterSpacing: spacingEm * resolvedSize }
   }
   if (metrics.lineHeight === undefined) delete metrics.lineHeight
 
@@ -212,22 +245,45 @@ export function resolveTextStyle(
   // gets CSS's flex-shrink default so it wraps inside Flex rows.
   if (!isNested) Object.assign(style, { flexShrink: 1 }, request.margins)
 
+  const ownSize = resolvedSize ?? parent?.fontSize ?? 0
+  const lineHeight = typeof metrics.lineHeight === 'number' ? metrics.lineHeight : ownSize
+  const trim = {
+    start: LEADING_TRIM_START_EM * ownSize - lineHeight / 2,
+    end: LEADING_TRIM_END_EM * ownSize - lineHeight / 2,
+  }
+  // The trim is its own negative margin in CSS: it adds to the text's margin, never replaces it
+  // (an `auto` margin has nothing to add to and stays)
+  const side = request.trim ?? 'normal'
+  const trimmed = (margin: unknown, by: number) => (margin === undefined ? by : typeof margin === 'number' ? margin + by : undefined)
+  if (!isNested && (side === 'start' || side === 'both')) {
+    const marginTop = trimmed(style.marginTop, trim.start)
+    if (marginTop !== undefined) style.marginTop = marginTop
+  }
+  if (!isNested && (side === 'end' || side === 'both')) {
+    const marginBottom = trimmed(style.marginBottom, trim.end)
+    if (marginBottom !== undefined) style.marginBottom = marginBottom
+  }
+
   // ─── Text props ─────────────────────────────────────────────────────────────
   const cap =
     request.maxFontSizeMultiplier ??
     theme.maxFontSizeMultiplier ??
     (request.compact ? COMPACT_FONT_SCALING_CAP : undefined)
 
-  const ownSize = resolvedSize ?? parent?.fontSize ?? 0
   const radiusFactor = theme.radiusFactor ?? 1
   return {
     style,
     textProps: { maxFontSizeMultiplier: cap, ...getTextWrapProps(request.truncate, request.wrap) },
     contextFontSize: ownSize,
+    // heading.css sets `letter-spacing` itself, never the `--letter-spacing` variable
+    contextLetterSpacingEm:
+      request.size !== undefined && request.role !== 'heading' ? letterSpacingEm[request.size] : parent?.letterSpacingEm ?? 0,
     em: (k) => Math.round(k * ownSize),
     radius: (k, offsetPx = 0) => (offsetPx + k * ownSize) * radiusFactor,
     baseFontSize: token !== undefined ? fontSizeScale[token] * factor : parent?.fontSize ?? 0,
     missingFace: face.missing,
+    lineHeight,
+    trim,
   }
 }
 

@@ -15,7 +15,10 @@ const size = (testID: string) =>
 
 const child = <Code testID="child">x</Code>
 
-describe('a Code inside each typography module is 0.95× that module', () => {
+// code.css: 0.95 (--code-font-size-adjust) × 0.95 (--code-variant-font-size-adjust, every variant but ghost)
+const CODE = 0.95 * 0.95
+
+describe('a Code inside each typography module is 0.9025× that module', () => {
   it.each<[string, () => React.ReactElement, number]>([
     ['Text', () => <Text size={3}>a {child}</Text>, 16],
     ['Heading', () => <Heading size={3}>a {child}</Heading>, 16],
@@ -26,13 +29,13 @@ describe('a Code inside each typography module is 0.95× that module', () => {
     ['Strong', () => <Text size={3}><Strong>a {child}</Strong></Text>, 16],
   ])('%s', (_name, ui, containerSize) => {
     renderWithTheme(ui())
-    expect(size('child')).toBe(Math.round(containerSize * 0.95))
+    expect(size('child')).toBe(Math.round(containerSize * CODE))
   })
 
   it('Kbd', () => {
     renderWithTheme(<Kbd size={5}>a {child}</Kbd>)
     const kbdSize = (StyleSheet.flatten(screen.getByText(/^a /).props.style) as TextStyle).fontSize as number
-    expect(size('child')).toBe(Math.round(kbdSize * 0.95))
+    expect(size('child')).toBe(Math.round(kbdSize * CODE))
   })
 })
 
@@ -50,7 +53,7 @@ describe('the same role nested in itself keeps its size', () => {
 
   it('an explicit size still wins', () => {
     renderWithTheme(<Code size={3}>a <Code size={5} testID="inner">b</Code></Code>)
-    expect(size('inner')).toBe(Math.round(20 * 0.95))
+    expect(size('inner')).toBe(Math.round(20 * CODE))
   })
 })
 
@@ -91,6 +94,11 @@ describe('Kbd size (kbd.css)', () => {
       expect(kbdSize()).toBe(Math.round(fontSize * 0.8))
     },
   )
+
+  it('without a size, standalone: 0.75em of the body size', () => {
+    renderWithTheme(<Kbd>K</Kbd>)
+    expect(kbdSize()).toBe(12)
+  })
 
   it('without a size: 0.75em of the surrounding text', () => {
     renderWithTheme(<Text size={6}>Press <Kbd>K</Kbd></Text>)

@@ -146,7 +146,6 @@ function LabeledRow<S extends 1 | 2 | 3, V>({
   const { size, checked, disabled } = indicator
   const labelColors = useVariantColors('controlLabel', { disabled })
   const label = useTextStyle({ size, color: labelColors.text, maxFontSizeMultiplier })
-  const fontSize = label.style.fontSize ?? 0
   // Radix: gap calc(var(--font-size) / 2) between the Indicator and its label.
   const gap = label.em(0.5)
 
@@ -157,7 +156,7 @@ function LabeledRow<S extends 1 | 2 | 3, V>({
       disabled={disabled}
       onPress={onPress}
       indicator={{ kind, props: indicator }}
-      labelLineHeight={label.style.lineHeight ?? fontSize}
+      labelLineHeight={label.lineHeight}
       style={[{ flexDirection: 'row', alignItems: 'center', gap }, margins, style]}
     >
       {renderItemLabel(children, label)}

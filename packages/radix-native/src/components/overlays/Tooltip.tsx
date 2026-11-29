@@ -8,6 +8,7 @@ import { useVariantColors } from '../../hooks/useVariantColors'
 import { plainText, renderContentText } from '../internal/contentText'
 import { AnchoredContent, type AnchoredPlacementProps } from '../internal/AnchoredContent'
 import { slot, useOverlayState, type SlotChild } from '../internal/overlayRoot'
+import { paintSurface } from '../internal/surface'
 
 export interface TooltipProps extends AnchoredPlacementProps {
   /** What the tooltip says. */
@@ -93,9 +94,7 @@ export function Tooltip({
                 // padding: space-1 space-2; radius-2
                 paddingVertical: metrics.space(1),
                 paddingHorizontal: metrics.space(2),
-                borderRadius: metrics.radius(2),
-                backgroundColor: colors.bg,
-              }, style]}
+              }, paintSurface(colors, metrics.radius(2)).style, style]}
             >
               {renderContentText(content, (value) => <RNText style={text.style} {...text.textProps}>{value}</RNText>)}
               {placement ? <Arrow side={placedSide} at={arrowAt} color={colors.bg} /> : null}

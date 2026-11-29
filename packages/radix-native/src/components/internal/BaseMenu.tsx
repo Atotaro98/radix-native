@@ -4,10 +4,10 @@ import { View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 import { useMetrics } from '../../hooks/useMetrics'
 import type { AnchoredPlacementProps } from './AnchoredContent'
-import { ListLabel, ListRow, ListSeparator, ListShortcut, useListMetrics, type ListLook, type ListMetrics } from './ListRows'
+import { itemRow, ListLabel, ListRow, ListSeparator, ListShortcut, ListSiblings, useListMetrics, type ListLook, type ListMetrics } from './ListRows'
 import { anchorRef, createOverlayContext, useOverlayState, type OverlayState } from './overlayRoot'
 import { createPortalContext } from './portalContext'
-import { useCollection, useCollectionItem, type Collection } from './collection'
+import { useCollection, useCollectionItem, type CollectionParts } from './collection'
 import { PopperContent } from './PopperContent'
 import type { AccentColor } from '../../tokens/colors/types'
 import type { MenuVariant } from '../../utils/variantPalette'
@@ -80,7 +80,7 @@ interface MenuContentValue extends ListLook {
   /** Some item in this content shows an indicator: every row reserves the wide left gutter. */
   gutter: boolean
   /** The rows that show an indicator register here, wherever they sit in the content. */
-  indicators: Pick<Collection<object>, 'register' | 'update'>
+  indicators: CollectionParts<object>
   /** Closes the whole menu (root and subs). */
   closeAll: () => void
 }
@@ -120,8 +120,7 @@ function hasIndicatorItems(children: React.ReactNode): boolean {
 function useContentValue(size: MenuSize, look: ListLook, children: React.ReactNode, closeAll: () => void) {
   const list = useListMetrics(size)
   const { variant, color, highContrast } = look
-  const { items: registered, register, update } = useCollection<object>()
-  const indicators = useMemo(() => ({ register, update }), [register, update])
+  const { items: registered, parts: indicators } = useCollection<object>()
   const gutter = registered.length > 0
   return useMemo<MenuContentValue>(() => ({
     size, list, variant, color, highContrast, gutter: gutter || hasIndicatorItems(children), indicators, closeAll,
@@ -150,7 +149,9 @@ export function MenuContent({
         modal
         side={side} sideOffset={sideOffset} align={align}
         {...props}
-      />
+      >
+        <ListSiblings>{props.children}</ListSiblings>
+      </PopperContent>
     </MenuContentContext.Provider>
   )
 }
@@ -217,6 +218,7 @@ function MenuRow({ role, checked, color, shortcut, disabled, onSelect, onActivat
 export function MenuItem(props: MenuItemProps) {
   return <MenuRow role="menuitem" {...props} />
 }
+itemRow(MenuItem)
 MenuItem.displayName = 'Menu.Item'
 
 export function MenuCheckboxItem({ checked = false, onCheckedChange, ...props }: MenuCheckboxItemProps) {
@@ -230,13 +232,14 @@ export function MenuCheckboxItem({ checked = false, onCheckedChange, ...props }:
     />
   )
 }
+itemRow(MenuCheckboxItem)
 MenuCheckboxItem.displayName = 'Menu.CheckboxItem'
 
 export function MenuRadioGroup({ value, onValueChange, children }: MenuRadioGroupProps) {
   const ctx = useMemo(() => ({ value, onValueChange }), [value, onValueChange])
   return (
     <View accessibilityRole="radiogroup">
-      <RadioGroupContext.Provider value={ctx}>{children}</RadioGroupContext.Provider>
+      <RadioGroupContext.Provider value={ctx}><ListSiblings>{children}</ListSiblings></RadioGroupContext.Provider>
     </View>
   )
 }
@@ -253,6 +256,7 @@ export function MenuRadioItem({ value, ...props }: MenuRadioItemProps) {
     />
   )
 }
+itemRow(MenuRadioItem)
 MenuRadioItem.displayName = 'Menu.RadioItem'
 
 export function MenuLabel({ children }: { children?: React.ReactNode }) {
@@ -262,7 +266,7 @@ export function MenuLabel({ children }: { children?: React.ReactNode }) {
 MenuLabel.displayName = 'Menu.Label'
 
 export function MenuGroup({ children }: { children?: React.ReactNode }) {
-  return <View accessibilityRole="none">{children}</View>
+  return <View accessibilityRole="none"><ListSiblings>{children}</ListSiblings></View>
 }
 MenuGroup.displayName = 'Menu.Group'
 
@@ -277,6 +281,8 @@ MenuSeparator.displayName = 'Menu.Separator'
 export function MenuSub({ children, ...state }: MenuSubProps) {
   return <Sub.Provider value={useOverlayState(state)}>{children}</Sub.Provider>
 }
+// Its SubTrigger is the row it leaves in the list
+itemRow(MenuSub)
 MenuSub.displayName = 'Menu.Sub'
 
 /** Opens its sub on press (Radix also on hover); the parent menu stays open. */
@@ -298,7 +304,7 @@ export function MenuSubTrigger({ disabled, testID, children }: { disabled?: bool
       rowRef={anchorRef(sub.anchor)}
       onPress={() => sub.setOpen(!sub.open)}
       trailing={(c) => (
-        <View style={{ marginRight: -2 * metrics.scaling }}><Chevron size={content.list.icon} color={c.text} /></View>
+        <View style={{ marginRight: -2 * metrics.scaling }}><Chevron size={content.list.icon} color={c.chevron} /></View>
       )}
     >
       {children}
@@ -337,9 +343,12 @@ export function MenuSubContent({
         anchor={sub.anchor}
         // Radix: a sub-menu opens toward the end of the row (left in RTL)
         side={isRTL() ? 'left' : 'right'} sideOffset={sideOffset} align={align}
-        alignOffset={alignOffset ?? -value.list.padding}
+        // Radix: -Number(size) * 4, not scaled
+        alignOffset={alignOffset ?? -4 * value.size}
         {...props}
-      />
+      >
+        <ListSiblings>{props.children}</ListSiblings>
+      </PopperContent>
     </MenuContentContext.Provider>
   )
 }

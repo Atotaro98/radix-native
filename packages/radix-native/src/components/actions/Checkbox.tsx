@@ -74,14 +74,16 @@ export interface CheckboxIndicatorProps {
   highContrast?: boolean
   checked: CheckedState
   disabled: boolean
+  /** Inside a CheckboxCards item (base-checkbox.css without checkbox.css). */
+  card?: boolean
 }
 
 /** Internal: the box and its check / dash, drawn from the checked state alone. */
-function CheckboxIndicator({ variant, color, highContrast, checked, disabled, geometry }: CheckboxIndicatorProps & { geometry: CheckboxGeometry }) {
+function CheckboxIndicator({ variant, color, highContrast, checked, disabled, card, geometry }: CheckboxIndicatorProps & { geometry: CheckboxGeometry }) {
   const { width: boxSize, indicatorSize, borderRadius } = geometry
   const isIndeterminate = checked === 'indeterminate'
   const isActive = checked !== false
-  const colors = useVariantColors('checkbox', { variant, color, highContrast, checked: isActive, disabled })
+  const colors = useVariantColors('checkbox', { variant, color, highContrast, checked: isActive, disabled, card })
 
   const surface = paintSurface(colors, borderRadius)
   const boxStyle = useMemo<ViewStyle>(() => ({

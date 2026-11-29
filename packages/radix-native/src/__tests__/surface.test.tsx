@@ -18,6 +18,11 @@ describe('paintSurface (internal/surface)', () => {
     expect(paintSurface({ bg: 'red', border: 'blue' }, 6).style).toMatchObject({ borderWidth: 1, borderColor: 'blue' })
   })
 
+  it('reports the layout width of its border; a ring takes none', () => {
+    expect(paintSurface({ bg: 'red', border: 'blue' }, 6).borderWidth).toBe(1)
+    expect(paintSurface({ bg: 'red', ring: 'blue', ringWidth: 2 }, 6).borderWidth).toBe(0)
+  })
+
   it('a ring is drawn over the content, 1px unless the recipe sets its width', () => {
     expect(cardRings(drawn({ ring: 'blue' }).root)).toEqual([{ color: 'blue', width: 1 }])
     expect(cardRings(drawn({ ring: 'blue', ringWidth: 2 }).root)).toEqual([{ color: 'blue', width: 2 }])

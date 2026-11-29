@@ -3,6 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native'
 import { renderWithTheme } from './helpers/render'
 import { flat } from './helpers/queries'
 import { Table } from '../components/display/Table'
+import { slate } from '../tokens/colors'
 import { resolveColumnWidths, resolveLength, resolveTableWidths } from '../utils/tableLayout'
 
 type Node = { type: unknown; props: { style?: unknown; onLayout?: unknown; testID?: string }; parent: Node | null; findAll: (m: (n: Node) => boolean) => Node[] }
@@ -109,12 +110,21 @@ describe('Table (table.css)', () => {
   it('surface: bordered panel, header row background, no divider under the last row', () => {
     renderWithTheme(<Example variant="surface" />)
     expect(flat(screen.getByTestId('root', { includeHiddenElements: true }))).toMatchObject({ borderWidth: 1, overflow: 'hidden' })
-    expect(flat(screen.getByTestId('last', { includeHiddenElements: true })).borderBottomWidth).toBe(0)
+    expect(screen.queryByTestId('last-divider', { includeHiddenElements: true })).toBeNull()
   })
 
   it('ghost keeps the divider under the last row', () => {
     renderWithTheme(<Example />)
-    expect(flat(screen.getByTestId('last', { includeHiddenElements: true })).borderBottomWidth).toBe(1)
+    expect(screen.getByTestId('last-divider', { includeHiddenElements: true })).toBeTruthy()
+  })
+
+  it('the divider is drawn inside the row (inset 0 -1px gray-a5): it adds no height', () => {
+    renderWithTheme(<Example />)
+    const row = flat(screen.getByTestId('last', { includeHiddenElements: true }))
+    expect(row.borderBottomWidth).toBeUndefined()
+    expect(row.borderWidth).toBeUndefined()
+    expect(flat(screen.getByTestId('last-divider', { includeHiddenElements: true })))
+      .toEqual({ position: 'absolute', left: 0, right: 0, bottom: 0, height: 1, backgroundColor: slate.light.a5 })
   })
 })
 

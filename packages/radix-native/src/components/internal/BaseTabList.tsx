@@ -161,10 +161,10 @@ export function BaseTabTrigger({ active, disabled, onPress, role, style, childre
       {children}
     </ControlLabel>
   )
+  // .rt-BaseTabListTriggerInner: a centred row with no gap
   const inner: ViewStyle = {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: metrics.space(1),
     paddingVertical: metrics.px(cfg.innerPaddingY),
     paddingHorizontal: metrics.space(cfg.innerPaddingX),
     borderRadius: innerRadius,

@@ -8,10 +8,10 @@ import { useTextStyle } from '../../hooks/useTextStyle'
 import { useVariantColors } from '../../hooks/useVariantColors'
 import type { PlacementStrategy } from '../../utils/anchoredPlacement'
 import type { AnchoredPlacementProps } from '../internal/AnchoredContent'
-import { useCollection, useCollectionItem, type Collection } from '../internal/collection'
+import { useCollection, useCollectionItem, type CollectionParts } from '../internal/collection'
 import { useControl } from '../internal/control'
 import { plainText, renderContentText } from '../internal/contentText'
-import { ListLabel, ListRow, ListSeparator, rowCenter, useListMetrics, type ListLook } from '../internal/ListRows'
+import { itemRow, ListLabel, ListRow, ListSeparator, ListSiblings, rowCenter, useAfterItem, useListMetrics, type ListLook } from '../internal/ListRows'
 import { anchorRef, createOverlayContext, useOverlayState, type OverlayState } from '../internal/overlayRoot'
 import { createPortalContext } from '../internal/portalContext'
 import { PopperContent } from '../internal/PopperContent'
@@ -78,6 +78,7 @@ export interface SelectItemProps {
 
 // ─── Size mappings (select.css) ───────────────────────────────────────────────
 
+// `icon` is the ChevronDownIcon's own 9px (size 3: 11px), not scaled
 const TRIGGER: Record<SelectSize, { height: number; padX: number; ghostPadY: number; ghostPadX: number; gap: number; font: 1 | 2 | 3; radius: 1 | 2 | 3; icon: number }> = {
   1: { height: 24, padX: 8, ghostPadY: 4, ghostPadX: 8, gap: 4, font: 1, radius: 1, icon: 9 },
   2: { height: 32, padX: 12, ghostPadY: 4, ghostPadX: 8, gap: 6, font: 2, radius: 2, icon: 9 },
@@ -93,24 +94,40 @@ interface SelectContextValue extends OverlayState {
   disabled: boolean
   /** The content's rows in order, known before it ever opens (Content renders them once just to register). */
   entries: readonly Entry[]
-  rows: Pick<Collection<Entry>, 'register' | 'update'>
+  rows: CollectionParts<Entry>
   /** The trigger's padding-x: where its value text starts (item-aligned placement). */
   triggerPadX: number
   setTriggerPadX: (px: number) => void
 }
 
-type Entry = { kind: 'item'; value: string; label: React.ReactNode } | { kind: 'label' } | { kind: 'separator' }
+type Entry = { kind: 'item'; value: string; label: React.ReactNode } | { kind: 'label' | 'spaced-label' } | { kind: 'separator' }
 
-/** True while Content renders its children only to register them (RN can't mirror item text like Radix). */
-const RegistryContext = createContext(false)
+/**
+ * True while Content renders its children only to know its rows: the trigger shows the selected
+ * item's text before the list ever opens, and item-aligned placement needs the rows above it
+ * (RN can't mirror an item's text like Radix). Content is always mounted for that pass, so a
+ * consumer's component inside it renders there and again in the open list.
+ */
+const RegisteringContext = createContext(false)
 
-/** Registers a row while Content renders for the registry; true then (the row renders nothing). */
-function useRegister(entry: Entry) {
-  const ctx = useContext(Select_.Context)
-  const registering = useContext(RegistryContext)
-  useCollectionItem(ctx?.rows, entry, registering)
-  return registering
+/**
+ * A row of the list as a part of Select: in the registering pass it tells the root its entry
+ * and draws nothing; in the open list it draws `Row`. The whole protocol, for every kind of row.
+ */
+function rowPart<P extends object>(name: string, useEntry: (props: P) => Entry, Row: React.ComponentType<P>) {
+  function Part(props: P) {
+    const ctx = useContext(Select_.Context)
+    const registering = useContext(RegisteringContext)
+    useCollectionItem(ctx?.rows, useEntry(props), registering)
+    return registering ? null : <Row {...props} />
+  }
+  Part.displayName = `Select.${name}`
+  return Part
 }
+
+const LABEL: Entry = { kind: 'label' }
+const SPACED_LABEL: Entry = { kind: 'spaced-label' }
+const SEPARATOR: Entry = { kind: 'separator' }
 
 const Select_ = createOverlayContext<SelectContextValue>('Select')
 const useSelect = Select_.use
@@ -125,8 +142,7 @@ function SelectRoot({
   const [value, setValue] = useControllableState<string | undefined>({ prop: valueProp, defaultProp: defaultValue, onChange: onValueChange as (v: string | undefined) => void })
   const overlay = useOverlayState({ open: openProp, defaultOpen, onOpenChange })
   const [triggerPadX, setTriggerPadX] = useState(0)
-  const { items: entries, register, update } = useCollection<Entry>()
-  const rows = useMemo(() => ({ register, update }), [register, update])
+  const { items: entries, parts: rows } = useCollection<Entry>()
   const ctx = useMemo<SelectContextValue>(() => ({
     ...overlay, size, value, setValue: (v: string) => setValue(v), disabled, entries, rows, triggerPadX, setTriggerPadX,
   }), [overlay, size, value, setValue, disabled, entries, rows, triggerPadX])
@@ -208,7 +224,7 @@ function SelectTrigger({
       style={[triggerStyle, surface.style, style]}
     >
       {content}
-      <Chevron size={metrics.px(cfg.icon)} color={colors.icon} />
+      <Chevron size={cfg.icon} color={colors.icon} />
       {surface.over}
       {control.focusRing}
     </Pressable>
@@ -237,7 +253,7 @@ function SelectContent({
   return (
     <>
       {/* Always mounted, renders nothing: lets the trigger show the selected text before the list opens */}
-      <RegistryContext.Provider value>{children}</RegistryContext.Provider>
+      <RegisteringContext.Provider value><ListSiblings>{children}</ListSiblings></RegisteringContext.Provider>
       <ContentContext.Provider value={look}>
         <PopperContent
           padding={list.padding}
@@ -254,7 +270,7 @@ function SelectContent({
           side={side} sideOffset={sideOffset} align={align}
           {...props}
         >
-          {children}
+          <ListSiblings>{children}</ListSiblings>
         </PopperContent>
       </ContentContext.Provider>
     </>
@@ -264,11 +280,6 @@ SelectContent.displayName = 'Select.Content'
 
 // ─── Items ────────────────────────────────────────────────────────────────────
 
-function SelectItem(props: SelectItemProps) {
-  const registering = useRegister({ kind: 'item', value: props.value, label: props.textValue ?? props.children })
-  return registering ? null : <SelectItemRow {...props} />
-}
-SelectItem.displayName = 'Select.Item'
 
 /** `.rt-SelectItem`: the left gutter is always reserved, and the right padding equals it. */
 function SelectItemRow({ value, disabled, testID, children }: SelectItemProps) {
@@ -299,27 +310,31 @@ function SelectItemRow({ value, disabled, testID, children }: SelectItemProps) {
 
 const DEFAULT_LOOK: ListLook = { variant: 'solid' }
 
+const SelectItem = itemRow(rowPart<SelectItemProps>(
+  'Item',
+  (props) => ({ kind: 'item', value: props.value, label: props.textValue ?? props.children }),
+  SelectItemRow,
+))
+
 function SelectGroup({ children }: { children?: React.ReactNode }) {
-  const registering = useContext(RegistryContext)
-  return registering ? <>{children}</> : <View>{children}</View>
+  // No row of its own: in the registering pass only its rows count
+  const registering = useContext(RegisteringContext)
+  const rows = <ListSiblings>{children}</ListSiblings>
+  return registering ? rows : <View>{rows}</View>
 }
 SelectGroup.displayName = 'Select.Group'
 
-function SelectLabel({ children }: { children?: React.ReactNode }) {
-  const registering = useRegister({ kind: 'label' })
+const SelectLabel = rowPart('Label', () => (useAfterItem() ? SPACED_LABEL : LABEL), function SelectLabelRow({ children }: { children?: React.ReactNode }) {
   const ctx = useSelect('Label')
   const list = useListMetrics(ctx.size)
-  return registering ? null : <ListLabel list={list} paddingLeft={list.gutter} paddingRight={list.gutter}>{children}</ListLabel>
-}
-SelectLabel.displayName = 'Select.Label'
+  return <ListLabel list={list} paddingLeft={list.gutter} paddingRight={list.gutter}>{children}</ListLabel>
+})
 
-function SelectSeparator() {
-  const registering = useRegister({ kind: 'separator' })
+const SelectSeparator = rowPart('Separator', () => SEPARATOR, function SelectSeparatorRow() {
   const ctx = useSelect('Separator')
   const list = useListMetrics(ctx.size)
-  return registering ? null : <ListSeparator list={list} marginLeft={list.gutter} marginRight={list.padX} />
-}
-SelectSeparator.displayName = 'Select.Separator'
+  return <ListSeparator list={list} marginLeft={list.gutter} marginRight={list.padX} />
+})
 
 /**
  * Picks one value from a list, like Radix Themes `Select`: a trigger in

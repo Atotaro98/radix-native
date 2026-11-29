@@ -82,7 +82,7 @@ describe('DataList (data-list.css)', () => {
     renderWithTheme(<Example />)
     const v1 = flat(screen.getByTestId('value1', { includeHiddenElements: true }))
     const v2 = flat(screen.getByTestId('value2', { includeHiddenElements: true }))
-    expect([v1.marginTop, v1.marginBottom, v2.marginTop, v2.marginBottom]).toEqual([0, -3.5, -3.5, 0])
+    expect([v1.marginTop, v1.marginBottom, v2.marginTop, v2.marginBottom]).toEqual([0, -3.5, -3.5, 0]) // 0.25em of 14px, not rounded (Radix)
   })
 
   it('vertical: items are columns with a space-1 gap, labels unmeasured', () => {

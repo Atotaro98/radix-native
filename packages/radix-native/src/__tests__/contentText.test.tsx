@@ -10,6 +10,8 @@ import { RadioCards } from '../components/actions/RadioCards'
 import { VisuallyHidden } from '../components/utilities/VisuallyHidden'
 import { Skeleton } from '../components/feedback/Skeleton'
 import { Avatar } from '../components/display/Avatar'
+import { Spinner } from '../components/feedback/Spinner'
+import { flat } from './helpers/queries'
 
 const name = 'B'
 const icon = <View testID="icon" />
@@ -112,5 +114,19 @@ describe('text written in several pieces reads as one text', () => {
   it('Avatar fallback', () => {
     renderWithTheme(<Avatar fallback={['A', name]} />)
     expect(screen.getByText('AB')).toBeTruthy()
+  })
+
+  it('Avatar gives the two-letter size to a two-letter string only, as Radix does (`rt-two-letters`)', () => {
+    renderWithTheme(<><Avatar fallback="A" /><Avatar fallback="AB" /><Avatar fallback={<>C{name}</>} /></>)
+    const size = (text: string) => flat(screen.getByText(text)).fontSize
+    expect(size('AB')).toBeLessThan(size('A') as number)
+    expect(size('CB')).toBe(size('A'))
+  })
+
+  it('Avatar tints an icon fallback, never one of the library\'s own components', () => {
+    const Icon = (props: { color?: string }) => <View testID="glyph" accessibilityLabel={props.color} />
+    renderWithTheme(<><Avatar fallback={<Icon />} /><Avatar fallback={<Spinner testID="spinner" />} /></>)
+    expect(screen.getByTestId('glyph').props.accessibilityLabel).toMatch(/^(#|rgb|color)/)
+    expect(screen.getByTestId('spinner')).toBeTruthy()
   })
 })

@@ -2,8 +2,9 @@ import React, { useState } from 'react'
 import { Text, View } from 'react-native'
 import { fireEvent, screen } from '@testing-library/react-native'
 import { renderWithTheme } from './helpers/render'
-import { flat } from './helpers/queries'
-import { FakeAnchor, layout } from './helpers/overlay'
+import { flat, type TestNode } from './helpers/queries'
+import { FakeAnchor, layout, measureAs } from './helpers/overlay'
+import { red, slate } from '../tokens/colors'
 import { DropdownMenu } from '../components/overlays/DropdownMenu'
 import { ContextMenu } from '../components/overlays/ContextMenu'
 import { AccessibleIcon } from '../components/utilities/AccessibleIcon'
@@ -98,6 +99,37 @@ describe('DropdownMenu (base-menu.css)', () => {
     expect(flat(row('a'))).toMatchObject({ height: 24, paddingLeft: 8 })
   })
 
+  it('a label directly after an item sits space-2 below it; after anything else, or first in its group, it does not', () => {
+    renderWithTheme(
+      <DropdownMenu.Root defaultOpen>
+        <DropdownMenu.Trigger><FakeAnchor rect={RECT} /></DropdownMenu.Trigger>
+        <DropdownMenu.Content>
+          <DropdownMenu.Item>A</DropdownMenu.Item>
+          <DropdownMenu.Label>After an item</DropdownMenu.Label>
+          <DropdownMenu.Separator />
+          <DropdownMenu.Label>After a separator</DropdownMenu.Label>
+          <DropdownMenu.Item>B</DropdownMenu.Item>
+          <DropdownMenu.Group>
+            <DropdownMenu.Label>First in its group</DropdownMenu.Label>
+            <>
+              <DropdownMenu.Item>C</DropdownMenu.Item>
+              <DropdownMenu.Label>After an item in a fragment</DropdownMenu.Label>
+            </>
+          </DropdownMenu.Group>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>,
+    )
+    const marginTop = (text: string) => {
+      let node = screen.getByText(text, { includeHiddenElements: true }).parent
+      while (node && flat(node).height === undefined) node = node.parent
+      return flat(node!).marginTop
+    }
+    expect(marginTop('After an item')).toBe(8)
+    expect(marginTop('After a separator')).toBe(0)
+    expect(marginTop('First in its group')).toBe(0)
+    expect(marginTop('After an item in a fragment')).toBe(8)
+  })
+
   it('a SubTrigger opens its sub-menu without closing the menu', () => {
     const onOpenChange = jest.fn()
     renderWithTheme(<Example onOpenChange={onOpenChange} />)
@@ -190,6 +222,69 @@ describe('DropdownMenu (base-menu.css)', () => {
     let layer = content!.parent
     while (layer && layer.props.pointerEvents === undefined) layer = layer.parent
     expect(layer?.props.pointerEvents).toBe('none')
+  })
+
+  describe('color (.rt-BaseMenuItem[data-accent-color])', () => {
+    const Colored = ({ highContrast }: { highContrast?: boolean }) => (
+      <DropdownMenu.Root defaultOpen>
+        <DropdownMenu.Trigger><FakeAnchor rect={RECT} /></DropdownMenu.Trigger>
+        <DropdownMenu.Content testID="content" color="red" highContrast={highContrast}>
+          <DropdownMenu.Item testID="plain">Plain</DropdownMenu.Item>
+          <DropdownMenu.Item testID="own" color="red">Own</DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+    )
+    const textColor = (label: string) => flat(screen.getByText(label, { includeHiddenElements: true })).color
+
+    it('a Content color leaves the items gray-12; only an item with its own color is accent-a11', () => {
+      renderWithTheme(<Colored />)
+      expect(textColor('Plain')).toBe(slate.light[12])
+      expect(textColor('Own')).toBe(red.light.a11)
+    })
+
+    it('the Content color is the accent of the highlight', () => {
+      renderWithTheme(<Colored />)
+      fireEvent(row('plain'), 'pressIn')
+      expect(flat(row('plain')).backgroundColor).toBe(red.light[9])
+    })
+
+    it('high contrast highlights with accent-12 / accent-1, except an item with its own color (accent-9)', () => {
+      renderWithTheme(<Colored highContrast />)
+      fireEvent(row('plain'), 'pressIn')
+      fireEvent(row('own'), 'pressIn')
+      expect(flat(row('plain')).backgroundColor).toBe(red.light[12])
+      expect(textColor('Plain')).toBe(red.light[1])
+      expect(flat(row('own')).backgroundColor).toBe(red.light[9])
+    })
+  })
+
+  describe('SubTrigger', () => {
+    const WithSub = ({ disabled }: { disabled?: boolean }) => (
+      <DropdownMenu.Root defaultOpen>
+        <DropdownMenu.Trigger><FakeAnchor rect={RECT} /></DropdownMenu.Trigger>
+        <DropdownMenu.Content testID="content">
+          <DropdownMenu.Sub>
+            <DropdownMenu.SubTrigger testID="more" disabled={disabled}>More</DropdownMenu.SubTrigger>
+            <DropdownMenu.SubContent testID="sub"><DropdownMenu.Item>Archive</DropdownMenu.Item></DropdownMenu.SubContent>
+          </DropdownMenu.Sub>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+    )
+
+    it('its chevron stays gray-12 when disabled (.rt-BaseMenuSubTriggerIcon), the text gray-a8', () => {
+      renderWithTheme(<WithSub disabled />)
+      const chevron = (row('more') as unknown as TestNode).findAll((n) => typeof n.type === 'string' && flat(n).borderTopWidth !== undefined)[0]
+      expect(flat(chevron).borderColor).toBe(slate.light[12])
+      expect(flat(screen.getByText('More', { includeHiddenElements: true })).color).toBe(slate.light.a8)
+    })
+
+    it('the sub-menu sits 1px to its right, −4 × size above it whatever the scaling', () => {
+      renderWithTheme(<WithSub />, { scaling: '110%' })
+      measureAs('more', [40, 200, 180, 35])
+      fireEvent.press(row('more'))
+      layout('sub', 160, 100)
+      expect(flat(screen.getByTestId('sub', { includeHiddenElements: true }))).toMatchObject({ left: 40 + 180 + 1, top: 200 - 8 })
+    })
   })
 
   it('a disabled item does nothing', () => {

@@ -38,13 +38,15 @@ export interface FlexProps extends NativeViewProps, LayoutProps, GapProps {
   align?: FlexAlign
   justify?: FlexJustify
   wrap?: FlexWrap
+  /** `'none'` hides the container. Radix's `'inline-flex'` has no React Native equivalent. */
+  display?: 'none' | 'flex'
 }
 
 /** Flexbox layout primitive. Renders as a View with display: flex (the RN default). */
 export function Flex(props: FlexProps) {
   const {
     style: layoutStyle,
-    rest: { direction = 'column', align, justify, wrap, gap, gapX, gapY, style, ...rest },
+    rest: { display, direction = 'column', align, justify, wrap, gap, gapX, gapY, style, ...rest },
   } = useLayoutStyle(props)
   const { space } = useMetrics()
   const sp = (token: SpaceToken | undefined) => (token !== undefined ? space(token) : undefined)
@@ -56,6 +58,7 @@ export function Flex(props: FlexProps) {
     flexWrap: wrap,
     rowGap: sp(gapY ?? gap),
     columnGap: sp(gapX ?? gap),
+    ...(display === 'none' && { display: 'none' }),
   }
 
   return <View style={[flexStyle, layoutStyle, style]} {...rest} />

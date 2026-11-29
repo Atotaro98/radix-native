@@ -16,6 +16,8 @@ import { useMargins } from '../../hooks/useMargins'
 import type { MarginProps } from '../../types/marginProps'
 import type { NativeViewProps } from '../../types/nativeProps'
 import type { ThemeColor } from '../../theme/theme.types'
+import { renderContentText } from '../internal/contentText'
+import { Text } from '../typography/Text'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -24,7 +26,10 @@ export type SpinnerSize = 1 | 2 | 3
 export interface SpinnerProps extends NativeViewProps, MarginProps {
   /** Spinner size (1–3). Default: 2. */
   size?: SpinnerSize
-  /** When false, renders children instead of spinner. Default: true. */
+  /**
+   * When false, renders children instead of spinner. Default: true.
+   * While loading, children keep their place (hidden) and the spinner is centred over them.
+   */
   loading?: boolean
   /**
    * RN-only: leaf color — a theme token (`'accent-11'`) or any color string.
@@ -42,6 +47,10 @@ export interface SpinnerProps extends NativeViewProps, MarginProps {
 const SIZE_PX: Record<SpinnerSize, number> = { 1: 12, 2: 16, 3: 20 }
 const LEAF_COUNT = 8
 const ANIMATION_DURATION = 800
+
+const HOLDER: ViewStyle = { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }
+const HIDDEN_CONTENT: ViewStyle = { ...HOLDER, opacity: 0 }
+const OVERLAY: ViewStyle = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' }
 
 // ─── SpinnerLeaf ──────────────────────────────────────────────────────────────
 
@@ -158,7 +167,7 @@ export function Spinner({
     return <>{children}</>
   }
 
-  return (
+  const spinner = (
     <View
       accessibilityRole="progressbar"
       accessibilityLabel="Loading"
@@ -178,6 +187,18 @@ export function Spinner({
           leafColor={leafColor}
         />
       ))}
+    </View>
+  )
+  if (children === undefined) return spinner
+
+  // spinner.tsx: the children keep their box (`visibility: hidden`, `aria-hidden`) in a centred
+  // flex row, and the spinner is centred over it
+  return (
+    <View style={HOLDER}>
+      <View style={HIDDEN_CONTENT} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        {renderContentText(children, (value) => <Text>{value}</Text>)}
+      </View>
+      <View style={OVERLAY} pointerEvents="box-none">{spinner}</View>
     </View>
   )
 }

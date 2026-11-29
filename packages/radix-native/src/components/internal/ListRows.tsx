@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { createContext, useContext, useMemo } from 'react'
 import { Pressable, Text as RNText, View } from 'react-native'
 import type { AccessibilityRole, AccessibilityState, GestureResponderEvent } from 'react-native'
 import { useMetrics } from '../../hooks/useMetrics'
@@ -8,6 +8,8 @@ import { useControl } from './control'
 import { ControlLabel } from './ControlLabel'
 import type { AccentColor } from '../../tokens/colors/types'
 import type { MenuVariant } from '../../utils/variantPalette'
+import { siblingKey, siblingsOf } from './siblings'
+import { paintSurface } from './surface'
 
 /**
  * Internal: the rows of a menu's content (DropdownMenu, ContextMenu, their
@@ -67,12 +69,48 @@ export function useListMetrics(size: ListSize): ListMetrics {
   }, [metrics, size])
 }
 
-export type RowKind = 'item' | 'label' | 'separator'
+/** `spaced-label`: a label directly after an item, which Radix pushes down by space-2. */
+export type RowKind = 'item' | 'label' | 'spaced-label' | 'separator'
 
-/** The height each kind of row renders with: items and labels are one item tall; a separator is 1px plus its margins. */
+/**
+ * The height each kind of row takes: items and labels are one item tall, a label after an item
+ * adds its top margin, a separator is 1px plus its margins.
+ */
 export function rowHeight(list: ListMetrics, kind: RowKind): number {
-  return kind === 'separator' ? 1 + 2 * list.separatorMargin : list.itemHeight
+  if (kind === 'separator') return 1 + 2 * list.separatorMargin
+  return kind === 'spaced-label' ? list.itemHeight + list.separatorMargin : list.itemHeight
 }
+
+const AfterItemContext = createContext(false)
+
+/** Marks a part as one that draws an item row (`.rt-BaseMenuItem` / `.rt-SelectItem`). */
+export function itemRow<T extends object>(part: T): T {
+  return Object.assign(part, { listRow: 'item' as const })
+}
+
+const isItemRow = (node: React.ReactNode): boolean =>
+  React.isValidElement(node) && (node.type as { listRow?: string }).listRow === 'item'
+
+/**
+ * The rows of a list or of a group in it, each knowing whether an item sits directly before it:
+ * CSS `item + label`, which only looks at the siblings of one parent. A consumer's component
+ * that renders an item is not seen as one.
+ */
+export function ListSiblings({ children }: { children?: React.ReactNode }) {
+  const siblings = siblingsOf(children)
+  return (
+    <>
+      {siblings.map((child, index) => (
+        <AfterItemContext.Provider key={siblingKey(child, index)} value={index > 0 && isItemRow(siblings[index - 1])}>
+          {child}
+        </AfterItemContext.Provider>
+      ))}
+    </>
+  )
+}
+
+/** Whether this row directly follows an item (see `ListSiblings`). */
+export const useAfterItem = (): boolean => useContext(AfterItemContext)
 
 /**
  * From the top of a list's content (its padding included) to the centre of
@@ -101,6 +139,7 @@ function Check({ size, color }: { size: number; color: string }) {
 /** The item colors a list's content passes down to its rows. */
 export interface ListLook {
   variant: MenuVariant
+  /** The accent of the rows' highlight. */
   color?: AccentColor
   highContrast?: boolean
 }
@@ -122,8 +161,8 @@ export interface ListRowProps {
   onPress: (e: GestureResponderEvent) => void
   /** The row's host instance (a SubTrigger anchors its sub-menu to it). */
   rowRef?: (node: unknown) => void
-  /** Right-aligned content (a shortcut, a chevron), given the row's text color. */
-  trailing?: (colors: { text: string; shortcut: string }) => React.ReactNode
+  /** Right-aligned content (a shortcut, a chevron), given the row's colors for them. */
+  trailing?: (colors: { shortcut: string; chevron: string }) => React.ReactNode
   testID?: string
   children?: React.ReactNode
 }
@@ -151,7 +190,9 @@ export function ListRow({
   const { pressed } = control
   const colors = useVariantColors('menuItem', {
     variant: look.variant,
+    // The Content's color only re-points the accent (the highlight); the item's own also colors its text
     color: color ?? look.color,
+    own: color !== undefined,
     highContrast: look.highContrast,
     disabled,
     highlighted: pressed,
@@ -162,7 +203,7 @@ export function ListRow({
     <Pressable
       {...control.pressableProps}
       ref={rowRef as React.Ref<React.ComponentRef<typeof Pressable>> | undefined}
-      style={{
+      style={[{
         flexDirection: 'row',
         alignItems: 'center',
         // .rt-BaseMenuItem gap: space-2 (between the label and a shortcut / chevron)
@@ -170,9 +211,8 @@ export function ListRow({
         height: list.itemHeight,
         paddingLeft,
         paddingRight,
-        borderRadius: list.itemRadius,
-        backgroundColor: colors.bg,
-      }}
+      // The highlight is the row's fill
+      }, paintSurface(colors, list.itemRadius).style]}
     >
       {checked ? (
         // .rt-BaseMenuItemIndicator: centred in the left gutter
@@ -188,7 +228,7 @@ export function ListRow({
       {trailing ? (
         // .rt-BaseMenuShortcut: margin-left auto, padding-left space-4
         <View style={{ marginLeft: 'auto', paddingLeft: metrics.space(4), flexDirection: 'row', alignItems: 'center' }}>
-          {trailing({ text: colors.text, shortcut: colors.shortcut })}
+          {trailing({ shortcut: colors.shortcut, chevron: colors.chevron })}
         </View>
       ) : null}
     </Pressable>
@@ -201,13 +241,14 @@ export function ListShortcut({ list, color, children }: { list: ListMetrics; col
   return <RNText {...text.textProps} style={text.style}>{children}</RNText>
 }
 
-/** `.rt-BaseMenuLabel` / `.rt-SelectLabel`: a group's heading, one item tall, gray-a10. */
+/** `.rt-BaseMenuLabel` / `.rt-SelectLabel`: a group's heading, one item tall, gray-a10; space-2 below an item. */
 export function ListLabel({ list, paddingLeft, paddingRight, children }: {
   list: ListMetrics; paddingLeft: number; paddingRight: number; children?: React.ReactNode
 }) {
   const chrome = useVariantColors('menuChrome', {})
+  const marginTop = useAfterItem() ? list.separatorMargin : 0
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', height: rowHeight(list, 'label'), paddingLeft, paddingRight }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', height: rowHeight(list, 'label'), marginTop, paddingLeft, paddingRight }}>
       <ControlLabel size={list.labelFont} weight="regular" color={chrome.label}>{children}</ControlLabel>
     </View>
   )

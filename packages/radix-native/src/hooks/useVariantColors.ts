@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { useThemeContext } from './useThemeContext'
 import { useResolveColor } from './useResolveColor'
 import { resolveVariantColors } from '../utils/variantPalette'
@@ -18,14 +18,24 @@ export function useVariantColors<R extends RecipeName>(
 ): VariantColors<R> {
   const { appearance } = useThemeContext()
   const rc = useResolveColor()
-  // State is a small flat object of primitives: key the memo on its values.
-  const key = JSON.stringify(state)
+  // Callers pass a new object on every render: keep the last one while its values are the same
+  const last = useRef(state)
+  if (!sameValues(last.current, state)) last.current = state
+  const stable = last.current
   return useMemo(
     () => resolveVariantColors(
       name,
-      { ...JSON.parse(key), appearance, hasColor: color !== undefined } as RecipeState<R>,
+      { ...stable, appearance, hasColor: color !== undefined } as RecipeState<R>,
       { rc, color: color ?? 'accent', appearance },
     ),
-    [name, key, color, appearance, rc],
+    [name, stable, color, appearance, rc],
   )
+}
+
+/** Recipe state is a flat object of primitives: two states are the same when every value is. */
+function sameValues(a: object, b: object): boolean {
+  const ka = Object.keys(a) as (keyof typeof a)[]
+  const kb = Object.keys(b) as (keyof typeof b)[]
+  // `undefined` and a missing key are the same state, as they were for the recipe
+  return ka.every((k) => a[k] === b[k]) && kb.every((k) => a[k] === b[k])
 }

@@ -55,7 +55,7 @@ export function Blockquote({
   const textColor = colors.text
 
   // Block text: ignores any surrounding text. Margins go on the container.
-  const text = useTextStyle({ size, weight, color: textColor, maxFontSizeMultiplier, truncate, wrap })
+  const text = useTextStyle({ accentColor: color, highContrast, size, weight, color: textColor, maxFontSizeMultiplier, truncate, wrap })
   const { space } = useMetrics()
 
   // ─── Border & padding (match Radix CSS: dynamic based on font size) ────────

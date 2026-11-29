@@ -40,6 +40,8 @@ export interface PopperContentProps extends Omit<AnchoredContentProps, 'children
   minHeight?: DimensionValue
   /** Default: the space left on the placed side. */
   maxHeight?: DimensionValue
+  /** The Radix shadow token. Default: 5; HoverCard's is the lighter 4. */
+  shadow?: 4 | 5
   /** A content y (px from the top of the scrolling content) to centre in view when the content scrolls: Select's selected item. */
   scrollToY?: number
   /** The panel's style. */
@@ -83,9 +85,9 @@ function PanelScroll({ borderRadius, padding, scrollToY, children }: { borderRad
  */
 export function PopperContent({
   padding, borderRadius, accessibilityRole, accessibilityLabel, inset = false,
-  width, minWidth, maxWidth, height, minHeight, maxHeight, scrollToY, style, children, ...anchored
+  width, minWidth, maxWidth, height, minHeight, maxHeight, shadow = 5, scrollToY, style, children, ...anchored
 }: PopperContentProps) {
-  const colors = useVariantColors('popperPanel', {})
+  const colors = useVariantColors('popperPanel', { level: shadow })
   const panel = paintSurface(colors, borderRadius)
 
   return (

@@ -31,8 +31,11 @@ export interface ToggleGeometry {
  */
 export interface ToggleKind<P extends object> {
   geometry: (props: P, theme: MetricsInput) => ToggleGeometry
-  /** Draws the Indicator; `geometry` is what this kind's `geometry` returned for these props. */
-  Indicator: (props: P & { geometry: ToggleGeometry }) => React.ReactElement | null
+  /**
+   * Draws the Indicator; `geometry` is what this kind's `geometry` returned for these props.
+   * `pressed` comes from the Toggle surface that hosts it (a Switch's track has an `:active` fill).
+   */
+  Indicator: (props: P & { geometry: ToggleGeometry; pressed?: boolean }) => React.ReactElement | null
 }
 
 /**
@@ -41,7 +44,7 @@ export interface ToggleKind<P extends object> {
  */
 export function defineToggle<P extends object, G extends ToggleGeometry>(
   geometry: (props: P, theme: MetricsInput) => G,
-  Indicator: (props: P & { geometry: G }) => React.ReactElement | null,
+  Indicator: (props: P & { geometry: G; pressed?: boolean }) => React.ReactElement | null,
 ): ToggleKind<P> {
   // Safe: every caller passes the geometry this kind's `geometry` returned for the same props.
   return { geometry, Indicator: Indicator as ToggleKind<P>['Indicator'] }
@@ -140,7 +143,7 @@ export function ToggleSurface<P extends object>(props: ToggleSurfaceProps<P>) {
     content = (
       <>
         <View>
-          <indicator.kind.Indicator {...indicator.props} geometry={geometry} />
+          <indicator.kind.Indicator {...indicator.props} geometry={geometry} pressed={control.pressed} />
           {control.focusRing}
         </View>
         {children}
@@ -149,7 +152,7 @@ export function ToggleSurface<P extends object>(props: ToggleSurfaceProps<P>) {
   } else if (indicator && geometry) {
     content = (
       <>
-        <indicator.kind.Indicator {...indicator.props} geometry={geometry} />
+        <indicator.kind.Indicator {...indicator.props} geometry={geometry} pressed={control.pressed} />
         {control.focusRing}
       </>
     )
