@@ -12,6 +12,8 @@ import type { RadiusToken, RadiusLevel } from '../../tokens/radius'
 import type { MarginProps } from '../../types/marginProps'
 import type { AccentColor } from '../../tokens/colors/types'
 import { FocusRing } from './FocusRing'
+import { tintChildren } from './tint'
+import { paintSurface } from './surface'
 import { useSkeletonRadius } from '../feedback/SkeletonContext'
 import type { TextInputVariant } from '../../utils/variantPalette'
 import type { SpaceToken } from '../../tokens/spacing'
@@ -55,6 +57,8 @@ interface SlotContextValue {
   variant: BaseTextInputVariant
   color: AccentColor | undefined
   side: 'left' | 'right'
+  /** The field's border width (--text-field-border-width): 0 for an unfocused soft field. */
+  borderWidth: number
   /** Focuses the input (a press on the slot that no control inside it took). */
   focus: () => void
 }
@@ -85,8 +89,8 @@ export function TextFieldSlot({ side: _side, color, gap, px, pl, pr, style, test
     gap: metrics.space(gap ?? cfg.gap),
     paddingLeft: metrics.space(pl ?? px ?? cfg.px),
     paddingRight: metrics.space(pr ?? px ?? cfg.px),
-    // Over the field's 1px border, as in Radix (margin: -border-width on the outer side)
-    ...(left ? { marginLeft: -1 } : { marginRight: -1 }),
+    // Over the field's border, as in Radix (margin: -border-width on the outer side)
+    ...(left ? { marginLeft: -ctx.borderWidth } : { marginRight: -ctx.borderWidth }),
   }
   return (
     <View
@@ -95,35 +99,16 @@ export function TextFieldSlot({ side: _side, color, gap, px, pl, pr, style, test
       onStartShouldSetResponder={() => true}
       onResponderRelease={ctx.focus}
     >
-      {React.Children.map(children, (child) =>
-        // RN has no currentColor: plain icons without their own color take the slot's.
-        // Components that name a theme color with `color` (Button, IconButton…) are left alone.
-        React.isValidElement<{ color?: string }>(child) && child.props.color === undefined && isIcon(child)
-          ? React.cloneElement(child, { color: colors.text })
-          : child,
-      )}
+      {tintChildren(children, colors.text)}
     </View>
   )
 }
 TextFieldSlot.displayName = 'TextField.Slot'
 
-/** Not one of the library's own components (their `color` is a theme color name, not a color string). */
-function isIcon(child: React.ReactElement): boolean {
-  const type = child.type as { displayName?: string } | string
-  if (typeof type === 'string') return false
-  const name = type.displayName ?? ''
-  return !RADIX_NAMES.has(name.split('.')[0])
-}
-const RADIX_NAMES = new Set([
-  'Button', 'IconButton', 'Badge', 'Text', 'Heading', 'Link', 'Code', 'Kbd', 'Spinner', 'Avatar', 'Checkbox', 'Switch',
-  'Radio', 'Select', 'DropdownMenu', 'Popover', 'Tooltip', 'Dialog', 'AlertDialog', 'HoverCard', 'ContextMenu', 'Separator',
-  'Box', 'Flex', 'Grid', 'Skeleton', 'SegmentedControl', 'Em', 'Strong', 'Quote',
-])
-
 interface InternalProps extends BaseTextInputProps {
   /** TextField: `TextField.Slot` elements (other children are ignored). */
   children?: React.ReactNode
-  /** TextArea: several lines, top-aligned, at least three lines tall. */
+  /** TextArea: several lines, top-aligned, with Radix's minimum height. */
   multiline?: boolean
 }
 
@@ -134,6 +119,10 @@ const SIZE_HEIGHT: Record<BaseTextInputSize, number> = { 1: 24, 2: 32, 3: 40 }
 const SIZE_PADDING_X: Record<BaseTextInputSize, number> = { 1: 6, 2: 8, 3: 12 }
 /** TextArea vertical padding. */
 const SIZE_PADDING_Y: Record<BaseTextInputSize, number> = { 1: 4, 2: 6, 3: 8 }
+/** .rt-TextAreaRoot min-height: space-8, space-9 (scaled) and a plain 80px. */
+const TEXT_AREA_MIN_HEIGHT: Record<BaseTextInputSize, { px: number; scales: boolean }> = {
+  1: { px: 48, scales: true }, 2: { px: 64, scales: true }, 3: { px: 80, scales: false },
+}
 const SIZE_FONT: Record<BaseTextInputSize, 1 | 2 | 3> = { 1: 1, 2: 2, 3: 3 }
 const SIZE_RADIUS_LEVEL: Record<BaseTextInputSize, RadiusLevel> = { 1: 2, 2: 2, 3: 3 }
 
@@ -204,15 +193,17 @@ export function BaseTextInput({
     maxFontSizeMultiplier,
   })
 
-  const padX = metrics.px(SIZE_PADDING_X[size])
+  // Radix draws the border as an inset box-shadow and takes it from the padding
+  // (`calc(var(--space-2) - var(--text-field-border-width))`; soft has none until focused)
+  const surface = paintSurface(colors, borderRadius)
+  const { borderWidth } = surface
+  const padX = metrics.px(SIZE_PADDING_X[size]) - borderWidth
+  const areaMin = TEXT_AREA_MIN_HEIGHT[size]
   const containerStyle: ViewStyle = {
-    borderRadius,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...surface.style,
     paddingHorizontal: padX,
     ...(multiline
-      ? { paddingVertical: metrics.px(SIZE_PADDING_Y[size]) }
+      ? { paddingVertical: metrics.px(SIZE_PADDING_Y[size]) - borderWidth, minHeight: areaMin.scales ? metrics.px(areaMin.px) : areaMin.px }
       : { minHeight: metrics.px(SIZE_HEIGHT[size]), justifyContent: 'center' }),
     ...margins,
   }
@@ -239,7 +230,7 @@ export function BaseTextInput({
   const hasLeft = leftSlots.length > 0
   const hasRight = rightSlots.length > 0
   const hasSlots = hasLeft || hasRight
-  const leftCtx = useMemo<SlotContextValue>(() => ({ size, variant, color, side: 'left', focus }), [size, variant, color, focus])
+  const leftCtx = useMemo<SlotContextValue>(() => ({ size, variant, color, side: 'left', borderWidth, focus }), [size, variant, color, borderWidth, focus])
   const rightCtx = useMemo<SlotContextValue>(() => ({ ...leftCtx, side: 'right' }), [leftCtx])
 
   // .rt-TextFieldInput:has(~ .rt-TextFieldSlot): a row, with no padding on a side that has a slot
@@ -251,7 +242,8 @@ export function BaseTextInput({
     ...text.style,
     padding: 0,
     ...(multiline
-      ? { textAlignVertical: 'top', minHeight: (text.style.lineHeight ?? 0) * 3 }
+      // .rt-TextAreaInput { flex-grow: 1 }: the input fills the root's min-height
+      ? { textAlignVertical: 'top', flexGrow: 1 }
       : hasSlots ? { flex: 1, minWidth: 0 } : { width: '100%' }),
   }
 

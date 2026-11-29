@@ -120,8 +120,10 @@ interface Focused { focused?: boolean }
  * The parts of a drawn surface, as `paintSurface` (internal/surface) draws them:
  * `border` is a 1px layout border, `ring` a ring drawn over the content (Radix
  * inset box-shadow, `ringWidth` default 1), `bevel` the classic gradient.
+ * A recipe whose component draws more than one box names each of them as a
+ * surface of its own (a Slider's `track`, `range` and `thumb`).
  */
-interface SurfacePaints {
+export interface SurfacePaints {
   bg?: Paint
   border?: Paint
   ring?: Paint
@@ -237,6 +239,8 @@ const badge = (s: WithVariant<BadgeVariant>): ChipPaints => chip(s)
 const avatar = (s: WithVariant<AvatarVariant>): ChipPaints => chip(s)
 const code = (s: WithVariant<CodeVariant>): ChipPaints => {
   const paints = chip(s)
+  // code.css solid: var(--accent-a9), unlike a Badge's accent-9; high contrast stays accent-12
+  if (s.variant === 'solid' && !s.highContrast) return { ...paints, bg: c('a9') }
   return s.variant === 'outline' ? { ...paints, bg: undefined } : paints
 }
 
@@ -264,8 +268,13 @@ function disabledSelectionBorder(variant: SelectionVariant): Paint | undefined {
 const classicBevel = (variant: SelectionVariant): { bevel?: true } =>
   variant === 'classic' ? { bevel: true } : {}
 
-function checkbox(s: WithVariant<SelectionVariant> & Checked & Disabled): SelectionPaints {
+function checkbox(s: WithVariant<SelectionVariant> & Checked & Disabled & { card?: boolean }): SelectionPaints {
   const hc = !!s.highContrast
+  if (s.disabled && s.card) {
+    // A CheckboxCards item's Checkbox is base-checkbox.css alone (always surface):
+    // :disabled → transparent with a gray-a6 ring, no checkbox.css gray-a3 fill
+    return { bg: TRANSPARENT, border: g('a6'), indicator: s.checked ? g('a8') : undefined }
+  }
   if (s.disabled) {
     // checkbox.css :disabled → gray-a3 for every variant; indicator gray-a8
     return {
@@ -320,9 +329,8 @@ export interface SwitchPaints extends SurfacePaints {
   bg: Paint
   /** Ring drawn over the track (Radix inset box-shadow). */
   ring?: Paint
-  thumb: Paint
-  /** The thumb's drop shadow (every variant). */
-  thumbShadow: ShadowPaint
+  /** The thumb: its fill and its drop shadow (every variant). */
+  thumb: { bg: Paint; shadow: ShadowPaint }
 }
 
 /**
@@ -340,41 +348,44 @@ const SWITCH_HC_OVERLAY = byMode(blackA(8), TRANSPARENT)
  * switch.css paints the track as stacked gradients (checked half / unchecked
  * half) over a background color; each state flattens its half of the stack.
  */
-function switchRecipe(s: WithVariant<SelectionVariant> & Checked & Disabled): SwitchPaints {
-  return { ...switchColors(s), thumbShadow: switchThumbShadow(!!s.disabled) }
+function switchRecipe(s: WithVariant<SelectionVariant> & Checked & Disabled & Pressed): SwitchPaints {
+  // .rt-SwitchThumb → white in every variant (soft only desaturates it); disabled gray-2
+  const thumb = { bg: s.disabled ? g(2) : WHITE, shadow: switchThumbShadow(!!s.disabled) }
+  return { ...switchTrack(s), thumb }
 }
 
-function switchColors(s: WithVariant<SelectionVariant> & Checked & Disabled): Omit<SwitchPaints, 'thumbShadow'> {
+function switchTrack(s: WithVariant<SelectionVariant> & Checked & Disabled & Pressed): Omit<SwitchPaints, 'thumb'> {
   const hc = !!s.highContrast
-  // .rt-SwitchThumb → white in every variant (soft only desaturates it); disabled gray-2
-  const thumb = s.disabled ? g(2) : WHITE
   const solidChecked = hc ? layers(SWITCH_HC_OVERLAY, c('track')) : c('track')
+  const pressed = !!s.pressed
 
   switch (s.variant) {
     case 'surface':
-      if (s.disabled) return { bg: g('a3'), ring: g('a3'), thumb }
-      return { bg: s.checked ? solidChecked : g('a3'), ring: g('a5'), thumb }
+      if (s.disabled) return { bg: g('a3'), ring: g('a3') }
+      // :active::before → gray-a4 (under the opaque checked half)
+      return { bg: s.checked ? solidChecked : pressed ? g('a4') : g('a3'), ring: g('a5') }
 
     case 'classic':
       if (s.disabled) {
         // [data-disabled]::before → gray-a5 + shadow-1 at opacity 0.5
-        return { bg: fade(g('a5'), 0.5), ring: fade(SHADOW_1_RING, 0.5), thumb }
+        return { bg: fade(g('a5'), 0.5), ring: fade(SHADOW_1_RING, 0.5) }
       }
-      if (!s.checked) return { bg: g('a4'), ring: SHADOW_1_RING, thumb }
+      // .rt-high-contrast::before → gray-a3 over black-a2 in both states;
+      // [data-state='unchecked']:active → gray-a5
+      if (!s.checked) return { bg: pressed ? g('a5') : g('a4'), ring: hc ? layers(g('a3'), blackA(2)) : SHADOW_1_RING }
       return {
         bg: solidChecked,
         ring: hc ? layers(g('a3'), blackA(2)) : layers(g('a3'), c('a4'), blackA(1)),
-        thumb,
       }
 
     case 'soft':
-      if (s.disabled) return { bg: g('a4'), thumb }
-      if (!s.checked) return { bg: layers(whiteA(1), g('a3'), g('a3')), thumb }
+      if (s.disabled) return { bg: g('a4') }
+      // background-color: unchecked gray-a3, :active gray-a4 (either state), under the gradients
+      if (!s.checked) return { bg: layers(whiteA(1), g('a3'), pressed ? g('a4') : g('a3')) }
       return {
         bg: hc
-          ? layers(SWITCH_HC_OVERLAY, c('a6'), c('a6'), c('a6'), c('a3'))
-          : layers(c('a4'), c('a4'), c('a4'), g('a2')),
-        thumb,
+          ? layers(SWITCH_HC_OVERLAY, c('a6'), c('a6'), c('a6'), c('a3'), ...(pressed ? [g('a4')] : []))
+          : layers(c('a4'), c('a4'), c('a4'), g('a2'), ...(pressed ? [g('a4')] : [])),
       }
   }
 }
@@ -385,37 +396,52 @@ export interface ProgressPaints extends SurfacePaints {
   /** Ring drawn over the track (Radix inset box-shadow). */
   border?: Paint
   indicator: Paint
+  /**
+   * Indeterminate, once grown: the indicator fades to `pulseLow`, then alternates
+   * with `pulseHigh` (rt-progress-indicator-*-indeterminate-fade / -pulse).
+   */
+  pulseLow: Paint
+  pulseHigh: Paint
+  /** High contrast pulses its opacity instead (`pulseOpacity` ↔ 1). */
+  pulseOpacity: number
 }
 
 function progress(s: WithVariant<SelectionVariant>): ProgressPaints {
   const hc = !!s.highContrast
+  // soft: background-image accent-a5 stays over the animated background-color
+  const fill = (paint: Paint) => (s.variant === 'soft' ? layers(c('a5'), paint) : paint)
+  // .rt-high-contrast: opacity 0.8 ↔ 1 on accent-12; surface / classic accent-7 ↔ accent-track;
+  // soft accent-5 ↔ accent-7
+  const pulse = hc
+    ? { pulseLow: fill(c(12)), pulseHigh: fill(c(12)), pulseOpacity: 0.8 }
+    : s.variant === 'soft'
+      ? { pulseLow: fill(c(5)), pulseHigh: fill(c(7)), pulseOpacity: 1 }
+      : { pulseLow: c(7), pulseHigh: c('track'), pulseOpacity: 1 }
   switch (s.variant) {
     case 'surface':
-      return { bg: g('a3'), border: g('a4'), indicator: hc ? c(12) : c('track') }
+      return { bg: g('a3'), border: g('a4'), indicator: hc ? c(12) : c('track'), ...pulse }
     case 'classic':
-      return { bg: g('a3'), border: SHADOW_1_RING, indicator: hc ? c(12) : c('track') }
+      return { bg: g('a3'), border: SHADOW_1_RING, indicator: hc ? c(12) : c('track'), ...pulse }
     case 'soft':
       // track gray-a4 + white-a1; indicator accent-8 (hc accent-12) under accent-a5
       return {
         bg: layers(whiteA(1), g('a4')),
-        indicator: layers(c('a5'), hc ? c(12) : c(8)),
+        indicator: fill(hc ? c(12) : c(8)),
+        ...pulse,
       }
   }
 }
 
 export interface SliderPaints {
-  track: Paint
-  /** Ring over the track (inset box-shadow). */
-  trackBorder?: Paint
-  /** Invisible when disabled (Radix makes the range transparent). */
-  range: Paint
-  /** Ring over the range (inset box-shadow). */
-  rangeBorder?: Paint
-  thumb: Paint
-  /** The thumb's 1px ring (`0 0 0 1px …` in --slider-thumb-box-shadow). */
-  thumbRing: Paint
-  /** classic / soft: the rest of the thumb shadow as one drop shadow. */
-  thumbShadow?: ShadowPaint
+  /** The track and the ring over it (inset box-shadow). */
+  track: SurfacePaints & { bg: Paint }
+  /** The range and the ring over it; invisible when disabled (Radix makes the range transparent). */
+  range: SurfacePaints & { bg: Paint }
+  /**
+   * The thumb: its 1px edge (`0 0 0 1px …` in --slider-thumb-box-shadow, around the
+   * disc) and, classic / soft, the rest of that shadow as one drop shadow.
+   */
+  thumb: SurfacePaints & { bg: Paint; border: Paint }
 }
 
 const sliderThumbShadow: ShadowPaint = { color: BLACK, opacity: 0.1, offsetY: 1, radius: 2, elevation: 1 }
@@ -428,30 +454,33 @@ const sliderThumbShadow: ShadowPaint = { color: BLACK, opacity: 0.1, offsetY: 1,
  */
 function slider(s: WithVariant<SelectionVariant> & Disabled): SliderPaints {
   const hc = (paint: Paint) => (s.highContrast ? layers(SWITCH_HC_OVERLAY, paint) : paint)
-  const thumb = s.disabled ? g(1) : WHITE
+  const bg = s.disabled ? g(1) : WHITE
+  const hidden = { bg: TRANSPARENT }
   switch (s.variant) {
     case 'surface':
-      if (s.disabled) return { track: g('a3'), trackBorder: g('a4'), range: TRANSPARENT, thumb, thumbRing: g(6) }
-      return { track: g('a3'), trackBorder: g('a5'), range: hc(c('track')), rangeBorder: g('a5'), thumb, thumbRing: blackA(4) }
-    case 'classic':
-      if (s.disabled) return { track: g('a3'), trackBorder: fade(SHADOW_1_RING, 0.5), range: TRANSPARENT, thumb, thumbRing: g(6) }
+      if (s.disabled) return { track: { bg: g('a3'), ring: g('a4') }, range: hidden, thumb: { bg, border: g(6) } }
       return {
-        track: g('a3'),
-        trackBorder: SHADOW_1_RING,
-        range: hc(c('track')),
-        rangeBorder: s.highContrast ? layers(g('a3'), blackA(2)) : layers(g('a3'), c('a4'), blackA(1)),
-        thumb,
-        thumbRing: blackA(3),
-        thumbShadow: sliderThumbShadow,
+        track: { bg: g('a3'), ring: g('a5') },
+        range: { bg: hc(c('track')), ring: g('a5') },
+        thumb: { bg, border: blackA(4) },
+      }
+    case 'classic':
+      if (s.disabled) return { track: { bg: g('a3'), ring: fade(SHADOW_1_RING, 0.5) }, range: hidden, thumb: { bg, border: g(6) } }
+      return {
+        track: { bg: g('a3'), ring: SHADOW_1_RING },
+        range: {
+          bg: hc(c('track')),
+          ring: s.highContrast ? layers(g('a3'), blackA(2)) : layers(g('a3'), c('a4'), blackA(1)),
+        },
+        thumb: { bg, border: blackA(3), shadow: sliderThumbShadow },
       }
     case 'soft':
-      if (s.disabled) return { track: g('a4'), range: TRANSPARENT, thumb, thumbRing: g(5) }
+      if (s.disabled) return { track: { bg: g('a4') }, range: hidden, thumb: { bg, border: g(5) } }
       return {
-        track: layers(whiteA(1), g('a4')),
-        range: hc(layers(c('a5'), c(6))),
-        thumb,
-        thumbRing: blackA(3),
-        thumbShadow: sliderThumbShadow,
+        track: { bg: layers(whiteA(1), g('a4')) },
+        // background-image: accent-a5, then the high-contrast layer; background-color accent-6
+        range: { bg: layers(c('a5'), hc(c(6))) },
+        thumb: { bg, border: blackA(3), shadow: sliderThumbShadow },
       }
   }
 }
@@ -474,12 +503,14 @@ const CARD_CLASSIC_BORDER = byMode(g('a3'), g('a6'))
 
 function card(s: WithVariant<CardVariant> & Pressed): CardPaints {
   const pressed = !!s.pressed
+  // @media (pointer: coarse) :active → gray-a4 over the fill, in every variant
+  const bg = pressed ? layers(g('a4'), g('panel')) : g('panel')
   switch (s.variant) {
     // card.css: background --color-panel; ring --base-card-surface-box-shadow (gray-a5, :active gray-a6)
-    case 'surface': return { bg: g('panel'), ring: pressed ? g('a6') : g('a5') }
+    case 'surface': return { bg, ring: pressed ? g('a6') : g('a5') }
     // ring --base-card-classic-border-color (:active gray-a4 light / gray-a6 dark)
     // shadow --base-card-classic-box-shadow-outer; :active (--base-card-classic-active-*) keeps it
-    case 'classic': return { bg: g('panel'), ring: pressed ? byMode(g('a4'), g('a6')) : CARD_CLASSIC_BORDER, shadow: classicLift(s) }
+    case 'classic': return { bg, ring: pressed ? byMode(g('a4'), g('a6')) : CARD_CLASSIC_BORDER, shadow: classicLift(s) }
     // ghost: no fill or ring; :active fills with gray-a4
     case 'ghost': return pressed ? { bg: g('a4') } : {}
   }
@@ -515,8 +546,15 @@ function cardItem(s: WithVariant<CardItemVariant> & Disabled): CardItemPaints {
   return { bg: OPAQUE_SURFACE, ring, text: g(12), shadow }
 }
 
-/** A checkbox card marks its checked state with its Indicator, not its ring. */
-const checkboxCard = (s: WithVariant<CardItemVariant> & Checked & Disabled): CardItemPaints => cardItem(s)
+/**
+ * A checkbox card marks its checked state with its Indicator, not its ring.
+ * `.rt-CheckboxCardsItem` `@media (pointer: coarse) :active` → gray-a4 over the
+ * fill (radio-cards.css has no such rule).
+ */
+function checkboxCard(s: WithVariant<CardItemVariant> & Checked & Disabled & Pressed): CardItemPaints {
+  const paints = cardItem(s)
+  return s.pressed && !s.disabled ? { ...paints, bg: layers(g('a4'), paints.bg) } : paints
+}
 
 function radioCard(s: WithVariant<CardItemVariant> & Checked & Disabled): CardItemPaints {
   if (!s.checked) return cardItem(s)
@@ -528,9 +566,13 @@ function radioCard(s: WithVariant<CardItemVariant> & Checked & Disabled): CardIt
 
 export type TextInputVariant = 'classic' | 'surface' | 'soft'
 
-export interface TextInputPaints {
+/**
+ * The input's box is a surface: its fill and its 1px border, which is also its
+ * focus ring. Soft has none until focused (`--text-field-border-width: 0px`).
+ */
+export interface TextInputPaints extends SurfacePaints {
   bg: Paint
-  border: Paint
+  border?: Paint
   text: Paint
   placeholder: Paint
 }
@@ -549,8 +591,9 @@ function textInput(s: WithVariant<TextInputVariant> & Disabled & Focused, softPl
 
   if (s.variant === 'soft') {
     const placeholder = fade(c(12), softPlaceholderOpacity * (disabled ? 0.5 : 1))
-    if (disabled) return { bg: g('a3'), border: s.focused ? focusBorder : TRANSPARENT, text: g('a11'), placeholder }
-    return { bg: c('a3'), border: s.focused ? focusBorder : TRANSPARENT, text: c(12), placeholder }
+    const border = s.focused ? focusBorder : undefined
+    if (disabled) return { bg: g('a3'), border, text: g('a11'), placeholder }
+    return { bg: c('a3'), border, text: c(12), placeholder }
   }
 
   // surface ring gray-a7 (disabled gray-a6); classic ring shadow-1 (kept when disabled)
@@ -631,11 +674,12 @@ function blockquote(s: BaseState): TextPaints {
 
 export type KbdVariant = 'classic' | 'soft'
 
-export interface KbdPaints {
+/** The key is a surface; its bottom edge and top highlight are React Native stand-ins Kbd draws itself. */
+export interface KbdPaints extends SurfacePaints {
   bg: Paint
   text: Paint
-  /** Classic only: the 1px ring of `--kbd-box-shadow`. */
-  ring?: Paint
+  /** Classic only: the 1px edge of `--kbd-box-shadow`, around the key. */
+  border?: Paint
   /** Classic only: the darker bottom edge. */
   bottomEdge?: Paint
   /** Classic only: the inset top highlight. */
@@ -654,7 +698,7 @@ function kbd(s: WithVariant<KbdVariant>): KbdPaints {
   return {
     bg: g(1),
     text: g(12),
-    ring: byMode(g('a5'), g('a7')),
+    border: byMode(g('a5'), g('a7')),
     bottomEdge: byMode(g('a7'), blackA(11)),
     highlight: byMode(g('a3'), g('a11')),
     shadow: {
@@ -697,16 +741,17 @@ function callout(s: WithVariant<CalloutVariant>): CalloutPaints {
 
 export type SegmentedVariant = 'surface' | 'classic'
 
-export interface SegmentedPaints {
+/** The root is a surface, and so is its indicator. */
+export interface SegmentedPaints extends SurfacePaints {
   /** Root: gray-a3 over --color-surface (disabled: over gray-3). */
   bg: Paint
   text: Paint
-  /** --segmented-control-indicator-background-color: --color-background / dark gray-a3. */
-  indicator: Paint
-  /** The indicator's 1px ring: surface gray-a4, classic --shadow-2's gray-a3. None when disabled. */
-  indicatorRing?: Paint
-  /** classic: the rest of --shadow-2 as one drop shadow. */
-  indicatorShadow?: ShadowPaint
+  /**
+   * The indicator: --segmented-control-indicator-background-color (--color-background /
+   * dark gray-a3), its 1px edge (surface gray-a4, classic --shadow-2's gray-a3; none when
+   * disabled) and, classic, the rest of --shadow-2 as one drop shadow.
+   */
+  indicator: SurfacePaints & { bg: Paint }
   separator: Paint
 }
 
@@ -715,13 +760,15 @@ export interface SegmentedPaints {
  * gray-3, the indicator a flat gray-a3 with no ring or shadow.
  */
 function segmented(s: WithVariant<SegmentedVariant> & Disabled): SegmentedPaints {
-  if (s.disabled) return { bg: layers(g('a3'), g(3)), text: g('a8'), indicator: g('a3'), separator: g('a4') }
+  if (s.disabled) return { bg: layers(g('a3'), g(3)), text: g('a8'), indicator: { bg: g('a3') }, separator: g('a4') }
   return {
     bg: layers(g('a3'), g('surface')),
     text: g(12),
-    indicator: byMode(WHITE, g('a3')),
-    indicatorRing: s.variant === 'classic' ? g('a3') : g('a4'),
-    indicatorShadow: s.variant === 'classic' ? classicLift(s) : undefined,
+    indicator: {
+      bg: byMode(WHITE, g('a3')),
+      border: s.variant === 'classic' ? g('a3') : g('a4'),
+      ...(s.variant === 'classic' ? { shadow: classicLift(s) } : null),
+    },
     separator: g('a4'),
   }
 }
@@ -749,7 +796,8 @@ function tabList(s: BaseState & { active?: boolean }): TabListPaints {
 
 export type TableVariant = 'surface' | 'ghost'
 
-export interface TablePaints {
+/** A surface table's root is a surface (fill and 1px border); a ghost table draws none. */
+export interface TablePaints extends SurfacePaints {
   text: Paint
   /** Row divider: inset 0 -1px var(--gray-a5) on every cell. */
   divider: Paint
@@ -799,17 +847,25 @@ export interface PanelPaints extends SurfacePaints {
   shadow: ShadowPaint
 }
 
-function popperPanel(s: BaseState): PanelPaints {
+/**
+ * `level` is the Radix shadow token: 5 (Popover, menus, Select) or 4 (HoverCard). --shadow-4 is
+ * --shadow-5 with its wide layer at 8px 40px instead of 12px 60px and fainter layers
+ * (black-a1 + gray-a3 for black-a3 + gray-a5; dark black-a3 + black-a5 for black-a5 + black-a7).
+ */
+function popperPanel(s: BaseState & { level?: 4 | 5 }): PanelPaints {
+  const dark = s.appearance === 'dark'
   return {
     bg: byMode(WHITE, g(2)),
     ring: byMode(mix(g('a3'), g(3), 0.25), mix(g('a6'), g(6), 0.25)),
-    shadow: { color: BLACK, opacity: s.appearance === 'dark' ? 0.4 : 0.12, offsetY: 8, radius: 20, elevation: 8 },
+    shadow: s.level === 4
+      ? { color: BLACK, opacity: dark ? 0.22 : 0.05, offsetY: 5, radius: 13, elevation: 5 }
+      : { color: BLACK, opacity: dark ? 0.4 : 0.12, offsetY: 8, radius: 20, elevation: 8 },
   }
 }
 
 // ─── Tooltip — tooltip.css ────────────────────────────────────────────────────
 
-export interface TooltipPaints {
+export interface TooltipPaints extends SurfacePaints {
   /** gray-12 (near-black in light, near-white in dark): the scale inverts it. */
   bg: Paint
   /** gray-1. */
@@ -824,13 +880,16 @@ function tooltip(_s: BaseState): TooltipPaints {
 
 export type MenuVariant = 'solid' | 'soft'
 
-export interface MenuItemPaints {
+/** A row is a surface: its highlight is its fill. */
+export interface MenuItemPaints extends SurfacePaints {
   /** Undefined = no background. */
   bg?: Paint
-  /** Item text (and indicator / chevron). */
+  /** Item text (and indicator). */
   text: Paint
   /** The shortcut: gray-a11, inherits the text color when highlighted or disabled. */
   shortcut: Paint
+  /** `.rt-BaseMenuSubTriggerIcon`: gray-12, also when disabled; only the solid highlight changes it. */
+  chevron: Paint
 }
 
 export interface MenuItemState extends WithVariant<MenuVariant>, Disabled {
@@ -838,6 +897,8 @@ export interface MenuItemState extends WithVariant<MenuVariant>, Disabled {
   highlighted?: boolean
   /** An open SubTrigger. */
   subOpen?: boolean
+  /** The item sets its own `color` (`.rt-BaseMenuItem[data-accent-color]`); the Content's only re-points the accent. */
+  own?: boolean
 }
 
 /**
@@ -847,16 +908,17 @@ export interface MenuItemState extends WithVariant<MenuVariant>, Disabled {
  * soft accent-a4. An open SubTrigger: solid gray-a3, soft accent-a3.
  */
 function menuItem(s: MenuItemState): MenuItemPaints {
-  const rest = s.hasColor ? c('a11') : g(12)
-  if (s.disabled) return { text: g('a8'), shortcut: g('a8') }
+  const rest = s.own ? c('a11') : g(12)
+  const chevron = g(12)
+  if (s.disabled) return { text: g('a8'), shortcut: g('a8'), chevron }
   if (s.highlighted) {
-    if (s.variant === 'soft') return { bg: c('a4'), text: rest, shortcut: rest }
-    const hc = s.highContrast && !s.hasColor
+    if (s.variant === 'soft') return { bg: c('a4'), text: rest, shortcut: rest, chevron }
+    const hc = s.highContrast && !s.own
     const text = hc ? c(1) : c('contrast')
-    return { bg: hc ? c(12) : c(9), text, shortcut: text }
+    return { bg: hc ? c(12) : c(9), text, shortcut: text, chevron: text }
   }
-  if (s.subOpen) return { bg: s.variant === 'soft' ? c('a3') : g('a3'), text: rest, shortcut: rest }
-  return { text: rest, shortcut: g('a11') }
+  if (s.subOpen) return { bg: s.variant === 'soft' ? c('a3') : g('a3'), text: rest, shortcut: rest, chevron }
+  return { text: rest, shortcut: g('a11'), chevron }
 }
 
 export interface MenuChromePaints {
@@ -888,29 +950,35 @@ export interface SelectTriggerPaints extends SurfacePaints {
 /**
  * `.rt-SelectTrigger:where(.rt-variant-*)`. Surface / classic are gray; soft /
  * ghost take the accent (`color`). Open (`[data-state=open]`, also hover on the
- * web): surface ring gray-a8, soft accent-a4, ghost accent-a3. Classic's
- * gradients flatten to gray-2.
+ * web): surface ring gray-a8, classic a gray-a3 ring over its own, soft accent-a4,
+ * ghost accent-a3. Classic's gradients flatten to gray-2. `:disabled` changes the
+ * trigger's color only: `[data-placeholder]` keeps the placeholder's.
  */
 function selectTrigger(s: WithVariant<SelectTriggerVariant> & Disabled & { open?: boolean }): SelectTriggerPaints {
+  // [data-placeholder] .rt-SelectTriggerInner: gray-a10; soft / ghost accent-12 at opacity 0.6
+  const placeholder = s.variant === 'soft' || s.variant === 'ghost' ? fade(c(12), 0.6) : g('a10')
   if (s.disabled) {
     const icon = g('a9')
     switch (s.variant) {
-      case 'surface': return { bg: g('a2'), ring: g('a6'), text: g('a11'), placeholder: g('a11'), icon }
-      case 'classic': return { bg: g(2), ring: byMode(g('a4'), g('a5')), text: g('a11'), placeholder: g('a11'), icon }
-      case 'soft': return { bg: g('a3'), text: g('a11'), placeholder: g('a11'), icon }
-      case 'ghost': return { bg: TRANSPARENT, text: g('a11'), placeholder: g('a11'), icon }
+      case 'surface': return { bg: g('a2'), ring: g('a6'), text: g('a11'), placeholder, icon }
+      case 'classic': return { bg: g(2), ring: byMode(g('a4'), g('a5')), text: g('a11'), placeholder, icon }
+      case 'soft': return { bg: g('a3'), text: g('a11'), placeholder, icon }
+      case 'ghost': return { bg: TRANSPARENT, text: g('a11'), placeholder, icon }
     }
   }
   switch (s.variant) {
     case 'surface':
-      return { bg: g('surface'), ring: s.open ? g('a8') : g('a7'), text: g(12), placeholder: g('a10'), icon: fade(g(12), 0.9) }
-    case 'classic':
+      return { bg: g('surface'), ring: s.open ? g('a8') : g('a7'), text: g(12), placeholder, icon: fade(g(12), 0.9) }
+    case 'classic': {
       // the gray-2 → gray-1 gradient and its subtle inset highlights flatten to gray-2
-      return { bg: g(2), ring: byMode(g('a5'), whiteA(4)), text: g(12), placeholder: g('a10'), icon: fade(g(12), 0.9) }
+      const ring = byMode(g('a5'), whiteA(4))
+      // [data-state='open']: inset 0 0 0 1px gray-a3 over --select-trigger-classic-box-shadow
+      return { bg: g(2), ring: s.open ? layers(g('a3'), ring) : ring, text: g(12), placeholder, icon: fade(g(12), 0.9) }
+    }
     case 'soft':
-      return { bg: s.open ? c('a4') : c('a3'), text: c(12), placeholder: fade(c(12), 0.6), icon: fade(c(12), 0.9) }
+      return { bg: s.open ? c('a4') : c('a3'), text: c(12), placeholder, icon: fade(c(12), 0.9) }
     case 'ghost':
-      return { bg: s.open ? c('a3') : TRANSPARENT, text: c(12), placeholder: fade(c(12), 0.6), icon: c(12) }
+      return { bg: s.open ? c('a3') : TRANSPARENT, text: c(12), placeholder, icon: c(12) }
   }
 }
 
@@ -934,6 +1002,28 @@ export interface FocusRingPaints {
 /** `:focus-visible { outline: 2px solid var(--focus-8) }` (base-button, base-checkbox, base-card…). */
 function focusRing(_s: BaseState): FocusRingPaints {
   return { ring: f(8) }
+}
+
+// ─── Theme panel (ThemeControls) — theme-panel.css ────────────────────────────
+
+/** The panel itself: gray-2 with a 1px gray-6 border. */
+function themePanel(_s: BaseState): { bg: Paint; border: Paint } {
+  return { bg: g(2), border: g(6) }
+}
+
+export interface ThemePanelOptionPaints extends SurfacePaints {
+  ring?: Paint
+  ringWidth: number
+}
+
+/**
+ * An option of the panel. `card` is `.rt-ThemePanelRadioCard`: a 1px gray-7 ring,
+ * checked a 2px gray-12 outline over it (outline-offset -1px). `swatch` is a color
+ * dot: no ring until it is checked, then the same 2px gray-12 one.
+ */
+function themePanelOption(s: BaseState & Checked & { kind: 'card' | 'swatch' }): ThemePanelOptionPaints {
+  if (s.checked) return { ring: g(12), ringWidth: 2 }
+  return s.kind === 'card' ? { ring: g(7), ringWidth: 1 } : { ringWidth: 2 }
 }
 
 // ─── Registry ─────────────────────────────────────────────────────────────────
@@ -972,6 +1062,8 @@ export const VARIANT_RECIPES = {
   selectTrigger,
   controlLabel,
   focusRing,
+  themePanel,
+  themePanelOption,
 } as const
 
 export type RecipeName = keyof typeof VARIANT_RECIPES
@@ -979,15 +1071,19 @@ export type RecipeState<R extends RecipeName> = Parameters<(typeof VARIANT_RECIP
 type RecipePaints<R extends RecipeName> = ReturnType<(typeof VARIANT_RECIPES)[R]>
 
 /** A recipe's output with every paint resolved to a color string. */
-export type VariantColors<R extends RecipeName> = {
-  [K in keyof RecipePaints<R>]-?: Resolved<Exclude<RecipePaints<R>[K], undefined>, undefined extends RecipePaints<R>[K] ? true : false>
+export type VariantColors<R extends RecipeName> = ResolvedParts<RecipePaints<R>>
+
+type ResolvedParts<T> = {
+  [K in keyof T]-?: Resolved<Exclude<T[K], undefined>, undefined extends T[K] ? true : false>
 }
 
 type Resolved<P, Optional extends boolean> =
   P extends number ? number | undefined
   : P extends true ? true | undefined
   : P extends ShadowPaint ? (Optional extends true ? Shadow | undefined : Shadow)
-  : Optional extends true ? string | undefined : string
+  : P extends Paint ? (Optional extends true ? string | undefined : string)
+  // A surface of its own (a Slider's thumb): its parts, resolved the same way
+  : (Optional extends true ? ResolvedParts<P> | undefined : ResolvedParts<P>)
 
 // ─── Resolution ───────────────────────────────────────────────────────────────
 
@@ -1023,13 +1119,23 @@ export function resolveVariantColors<R extends RecipeName>(
   state: RecipeState<R>,
   ctx: PaintContext,
 ): VariantColors<R> {
-  const paints = getVariantPaints(name, state) as Record<string, Paint | ShadowPaint | number | true | undefined>
-  const colors: Record<string, string | number | true | Shadow | undefined> = {}
+  return resolveParts(getVariantPaints(name, state) as Parts, ctx) as VariantColors<R>
+}
+
+type Part = Paint | ShadowPaint | Parts | number | true | undefined
+interface Parts { [name: string]: Part }
+
+const isPaint = (value: object): value is Paint =>
+  'scale' in value || 'raw' in value || 'layers' in value || 'fade' in value || 'mix' in value || 'light' in value
+
+function resolveParts(paints: Parts, ctx: PaintContext): Record<string, unknown> {
+  const colors: Record<string, unknown> = {}
   for (const key of Object.keys(paints)) {
     const value = paints[key]
     if (value === undefined || typeof value === 'number' || value === true) colors[key] = value
-    else if ('elevation' in value) colors[key] = { ...value, color: resolvePaint(value.color, ctx) }
-    else colors[key] = resolvePaint(value, ctx)
+    else if (isPaint(value)) colors[key] = resolvePaint(value, ctx)
+    else if ('elevation' in value) colors[key] = { ...value, color: resolvePaint((value as ShadowPaint).color, ctx) }
+    else colors[key] = resolveParts(value, ctx)
   }
-  return colors as VariantColors<R>
+  return colors
 }

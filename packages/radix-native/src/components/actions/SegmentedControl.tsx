@@ -1,8 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo } from 'react'
+import React, { createContext, useCallback, useContext, useMemo } from 'react'
 import { inlineSign } from '../../utils/rtl'
 import { Pressable, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { Easing, useAnimatedStyle } from 'react-native-reanimated'
 import { useControllableState } from '../../hooks/useControllableState'
 import { useMargins } from '../../hooks/useMargins'
 import { useMetrics } from '../../hooks/useMetrics'
@@ -10,7 +10,9 @@ import { useVariantColors } from '../../hooks/useVariantColors'
 import { useWidest, useWidestCell, type WidestCells } from '../../hooks/useWidest'
 import { useControl } from '../internal/control'
 import { ControlLabel } from '../internal/ControlLabel'
-import { shadowStyle } from '../../utils/shadow'
+import { useFollow } from '../internal/motion'
+import { createSiblings, siblingsOf } from '../internal/siblings'
+import { paintSurface } from '../internal/surface'
 import type { RadiusToken } from '../../theme/theme.types'
 import type { SpaceToken } from '../../tokens/spacing'
 import type { RadiusLevel } from '../../tokens/radius'
@@ -62,24 +64,24 @@ const SIZES: Record<SegmentedControlSize, SizeConfig> = {
 // --segmented-control-transition-duration and its easing; labels / separators fade in 0.8 × that
 const INDICATOR_TIMING = { duration: 100, easing: Easing.bezier(0.445, 0.05, 0.55, 0.95) }
 const FADE_DURATION = 80
+const fadeTiming = (target: number) => ({ duration: FADE_DURATION, easing: target ? Easing.out(Easing.ease) : Easing.in(Easing.ease) })
 
 // ─── Context ──────────────────────────────────────────────────────────────────
 
 interface RootContextValue {
-  value: string | undefined
   select: (value: string) => void
   disabled: boolean
   size: SegmentedControlSize
   borderRadius: number
   text: string
   separator: string
-  /** Values in order, to place separators and the indicator. */
-  values: string[]
+  /** Where the checked item sits among the items; −1 when none is. */
+  checkedIndex: number
   cells: WidestCells
-  reducedMotion: boolean
 }
 
 const RootContext = createContext<RootContextValue | null>(null)
+const Items = createSiblings('SegmentedControl.Root')
 
 // ─── Root ─────────────────────────────────────────────────────────────────────
 
@@ -105,7 +107,6 @@ function SegmentedControlRoot({
   const margins = useMargins({ m, mx, my, mt, mr, mb, ml })
   const metrics = useMetrics({ radius })
   const colors = useVariantColors('segmented', { variant, disabled })
-  const reducedMotion = useReducedMotion()
   const cfg = SIZES[size]
   const height = metrics.space(cfg.height)
   // --segmented-control-border-radius: max(var(--radius-N), var(--radius-full))
@@ -119,37 +120,33 @@ function SegmentedControlRoot({
   // Radix ignores the empty value ToggleGroup sends on a second press: no deselecting
   const select = useCallback((v: string) => { if (!disabled) setValue(v) }, [disabled, setValue])
 
-  const items = React.Children.toArray(children).filter(React.isValidElement<SegmentedControlItemProps>)
+  const items = siblingsOf(children).filter(React.isValidElement<SegmentedControlItemProps>)
   const values = items.map((item) => item.props.value)
   const cells = useWidest()
   const itemWidth = cells.widest ?? 0
   const index = value === undefined ? -1 : values.indexOf(value)
 
   // Indicator: translateX(index × 100%), animated unless Reduce Motion
-  const x = useSharedValue(Math.max(index, 0) * itemWidth)
-  useEffect(() => {
-    const target = Math.max(index, 0) * itemWidth
-    x.value = reducedMotion || !cells.ready ? target : withTiming(target, INDICATOR_TIMING)
-  }, [index, itemWidth, reducedMotion, cells.ready, x])
+  const x = useFollow(Math.max(index, 0) * itemWidth, INDICATOR_TIMING, cells.ready)
   // The indicator starts at the row's start (the right in RTL) and moves toward its end
   const sign = inlineSign()
   const indicatorStyle = useAnimatedStyle(() => ({ transform: [{ translateX: sign * x.value }] }))
 
   const ctx = useMemo<RootContextValue>(() => ({
-    value, select, disabled, size, borderRadius, text: colors.text, separator: colors.separator, values, cells, reducedMotion,
-  }), [value, select, disabled, size, borderRadius, colors.text, colors.separator, values, cells, reducedMotion])
+    select, disabled, size, borderRadius, text: colors.text, separator: colors.separator, checkedIndex: index, cells,
+  }), [select, disabled, size, borderRadius, colors.text, colors.separator, index, cells])
 
   const rootStyle = useMemo<ViewStyle>(() => ({
     flexDirection: 'row',
     alignSelf: 'flex-start',
     height,
-    borderRadius,
-    backgroundColor: colors.bg,
+    ...paintSurface(colors, borderRadius).style,
     opacity: cells.ready ? undefined : 0,
     ...margins,
-  }), [height, borderRadius, colors.bg, cells.ready, margins])
+  }), [height, borderRadius, colors, cells.ready, margins])
 
-  const ringWidth = colors.indicatorRing ? 1 : 0
+  // ::before inset 1px with a 1px edge = the full cell; disabled: inset 0, no edge
+  const indicator = paintSurface(colors.indicator, borderRadius)
 
   return (
     <View accessibilityRole="radiogroup" style={[rootStyle, style]} {...rest}>
@@ -157,20 +154,13 @@ function SegmentedControlRoot({
         <Animated.View
           pointerEvents="none"
           style={[
-            {
-              position: 'absolute', top: 0, left: 0, height: '100%', width: itemWidth,
-              // ::before inset 1px with a 1px ring = the full cell; disabled: inset 0, no ring
-              borderRadius,
-              borderWidth: ringWidth,
-              borderColor: colors.indicatorRing,
-              backgroundColor: colors.indicator,
-            },
-            shadowStyle(colors.indicatorShadow),
+            { position: 'absolute', top: 0, left: 0, height: '100%', width: itemWidth },
+            indicator.style,
             indicatorStyle,
           ]}
         />
       ) : null}
-      <RootContext.Provider value={ctx}>{items}</RootContext.Provider>
+      <RootContext.Provider value={ctx}><Items.Each>{items}</Items.Each></RootContext.Provider>
     </View>
   )
 }
@@ -186,22 +176,13 @@ function SegmentedControlItem({ value, children, style, ...rest }: SegmentedCont
   // Active label: medium weight; inactive: regular (segmented-control.css ItemLabelActive / Inactive)
   const onLayout = useWidestCell(ctx.cells)
 
-  const index = ctx.values.indexOf(value)
-  const checkedIndex = ctx.value === undefined ? -1 : ctx.values.indexOf(ctx.value)
-  const checked = index === checkedIndex
-  const first = index === 0
-  const last = index === ctx.values.length - 1
+  const { index, first, last } = Items.usePosition()
+  const checked = index === ctx.checkedIndex
   // Separator hidden on the first item, the checked one and the one after it
-  const separatorVisible = !first && !checked && index !== checkedIndex + 1
+  const separatorVisible = !first && !checked && index !== ctx.checkedIndex + 1
 
-  const fade = (on: boolean) => (ctx.reducedMotion ? (on ? 1 : 0) : withTiming(on ? 1 : 0, {
-    duration: FADE_DURATION,
-    easing: on ? Easing.out(Easing.ease) : Easing.in(Easing.ease),
-  }))
-  const active = useSharedValue(checked ? 1 : 0)
-  const sep = useSharedValue(separatorVisible ? 1 : 0)
-  useEffect(() => { active.value = fade(checked) })
-  useEffect(() => { sep.value = fade(separatorVisible) })
+  const active = useFollow(checked ? 1 : 0, fadeTiming)
+  const sep = useFollow(separatorVisible ? 1 : 0, fadeTiming)
   const activeStyle = useAnimatedStyle(() => ({ opacity: active.value }))
   const inactiveStyle = useAnimatedStyle(() => ({ opacity: 1 - active.value }))
   const sepStyle = useAnimatedStyle(() => ({ opacity: sep.value }))

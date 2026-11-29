@@ -44,6 +44,9 @@ describe('chips (badge.css, avatar.css, code.css)', () => {
     ['badge .rt-variant-outline', 'badge', { variant: 'outline' }, { border: c('a8') }],
     ['badge .rt-variant-outline.rt-high-contrast', 'badge', { variant: 'outline', highContrast: true }, { border: g('a11'), text: c(12) }],
     ['avatar .rt-variant-soft', 'avatar', { variant: 'soft' }, { bg: c('a3'), text: c('a11') }],
+    ['badge .rt-variant-solid', 'badge', { variant: 'solid' }, { bg: c(9), text: c('contrast') }],
+    ['code .rt-variant-solid', 'code', { variant: 'solid' }, { bg: c('a9'), text: c('contrast') }],
+    ['code .rt-variant-solid.rt-high-contrast', 'code', { variant: 'solid', highContrast: true }, { bg: c(12), text: c(1) }],
     ['code .rt-variant-outline.rt-high-contrast', 'code', { variant: 'outline', highContrast: true }, { border: g('a11') }],
     ['code .rt-variant-ghost[data-accent-color]', 'code', { variant: 'ghost', hasColor: true }, { text: c('a11') }],
   ] as const)('%s', (_selector, name, state, expected) => {
@@ -64,6 +67,10 @@ describe('selection controls (base-checkbox.css, base-radio.css)', () => {
     ['checkbox soft → accent-a5', 'checkbox', { variant: 'soft', checked: true }, { bg: c('a5'), indicator: c('a11') }],
     ['checkbox surface :disabled', 'checkbox', { variant: 'surface', disabled: true, checked: true }, { bg: g('a3'), border: g('a6'), indicator: g('a8') }],
     ['checkbox classic :disabled → shadow-1', 'checkbox', { variant: 'classic', disabled: true }, { bg: g('a3'), border: SHADOW_1_RING }],
+    // base-checkbox.css alone (no checkbox.css gray-a3 fill): the Checkbox of a CheckboxCards item
+    ['card checkbox :disabled → transparent + gray-a6 ring', 'checkbox', { variant: 'surface', disabled: true, checked: true, card: true },
+      { bg: TRANSPARENT, border: g('a6'), indicator: g('a8') }],
+    ['card checkbox enabled is a surface checkbox', 'checkbox', { variant: 'surface', card: true }, { bg: g('surface'), border: g('a7') }],
     ['radio classic unchecked: gray-7 + shadow-1', 'radio', { variant: 'classic' }, { border: layers(g(7), SHADOW_1_RING) }],
     ['radio soft → accent-a4', 'radio', { variant: 'soft', checked: true }, { bg: c('a4'), indicator: c('a11') }],
     ['radio classic :disabled → shadow-1', 'radio', { variant: 'classic', disabled: true }, { bg: g('a3'), border: SHADOW_1_RING }],
@@ -79,17 +86,37 @@ describe('selection controls (base-checkbox.css, base-radio.css)', () => {
 
 describe('tracks (switch.css, progress.css)', () => {
   it.each([
-    ['switch surface unchecked', 'switch', { variant: 'surface' }, { bg: g('a3'), ring: g('a5'), thumb: WHITE }],
+    ['switch surface unchecked', 'switch', { variant: 'surface' }, { bg: g('a3'), ring: g('a5'), thumb: { bg: WHITE } }],
     ['switch surface checked → accent-track', 'switch', { variant: 'surface', checked: true }, { bg: c('track'), ring: g('a5') }],
     ['switch high contrast → black-a8 overlay (light only)', 'switch', { variant: 'surface', checked: true, highContrast: true },
       { bg: layers(byMode(blackA(8), TRANSPARENT), c('track')) }],
-    ['switch surface [data-disabled]', 'switch', { variant: 'surface', disabled: true }, { bg: g('a3'), ring: g('a3'), thumb: g(2) }],
+    ['switch surface [data-disabled]', 'switch', { variant: 'surface', disabled: true }, { bg: g('a3'), ring: g('a3'), thumb: { bg: g(2) } }],
     ['switch classic unchecked → gray-a4 + shadow-1', 'switch', { variant: 'classic' }, { bg: g('a4'), ring: SHADOW_1_RING }],
     ['switch classic [data-disabled] at 0.5', 'switch', { variant: 'classic', disabled: true },
       { bg: fade(g('a5'), 0.5), ring: fade(SHADOW_1_RING, 0.5) }],
     ['switch soft thumb stays white', 'switch', { variant: 'soft', checked: true },
-      { bg: layers(c('a4'), c('a4'), c('a4'), g('a2')), thumb: WHITE }],
+      { bg: layers(c('a4'), c('a4'), c('a4'), g('a2')), thumb: { bg: WHITE } }],
     ['switch soft unchecked', 'switch', { variant: 'soft' }, { bg: layers(whiteA(1), g('a3'), g('a3')) }],
+    ['switch surface :active → gray-a4', 'switch', { variant: 'surface', pressed: true }, { bg: g('a4'), ring: g('a5') }],
+    ['switch surface checked :active keeps accent-track', 'switch', { variant: 'surface', checked: true, pressed: true }, { bg: c('track') }],
+    ['switch classic unchecked :active → gray-a5', 'switch', { variant: 'classic', pressed: true }, { bg: g('a5'), ring: SHADOW_1_RING }],
+    ['switch soft :active → gray-a4 under the gradients', 'switch', { variant: 'soft', pressed: true }, { bg: layers(whiteA(1), g('a3'), g('a4')) }],
+    ['switch soft checked :active', 'switch', { variant: 'soft', checked: true, pressed: true },
+      { bg: layers(c('a4'), c('a4'), c('a4'), g('a2'), g('a4')) }],
+    // .rt-variant-classic.rt-high-contrast::before: gray-a3 + black-a2, whatever the state
+    ['switch classic high contrast unchecked ring', 'switch', { variant: 'classic', highContrast: true }, { bg: g('a4'), ring: layers(g('a3'), blackA(2)) }],
+    ['switch classic high contrast checked ring', 'switch', { variant: 'classic', highContrast: true, checked: true }, { ring: layers(g('a3'), blackA(2)) }],
+    ['switch classic high contrast [data-disabled] keeps shadow-1', 'switch', { variant: 'classic', highContrast: true, disabled: true },
+      { ring: fade(SHADOW_1_RING, 0.5) }],
+    // rt-progress-indicator-*-indeterminate-fade / -pulse
+    ['progress surface pulse: accent-7 ↔ accent-track', 'progress', { variant: 'surface' }, { pulseLow: c(7), pulseHigh: c('track'), pulseOpacity: 1 }],
+    ['progress classic pulse', 'progress', { variant: 'classic' }, { pulseLow: c(7), pulseHigh: c('track'), pulseOpacity: 1 }],
+    ['progress soft pulse: accent-5 ↔ accent-7 under accent-a5', 'progress', { variant: 'soft' },
+      { pulseLow: layers(c('a5'), c(5)), pulseHigh: layers(c('a5'), c(7)), pulseOpacity: 1 }],
+    ['progress high contrast pulse: opacity 0.8 ↔ 1', 'progress', { variant: 'surface', highContrast: true },
+      { pulseLow: c(12), pulseHigh: c(12), pulseOpacity: 0.8 }],
+    ['progress soft high contrast pulse', 'progress', { variant: 'soft', highContrast: true },
+      { indicator: layers(c('a5'), c(12)), pulseLow: layers(c('a5'), c(12)), pulseOpacity: 0.8 }],
     ['progress surface', 'progress', { variant: 'surface' }, { bg: g('a3'), border: g('a4'), indicator: c('track') }],
     ['progress classic → shadow-1', 'progress', { variant: 'classic' }, { border: SHADOW_1_RING }],
     ['progress soft', 'progress', { variant: 'soft' }, { bg: layers(whiteA(1), g('a4')), indicator: layers(c('a5'), c(8)) }],
@@ -104,7 +131,12 @@ describe('cards (base-card.css, card.css, checkbox-cards.css, radio-cards.css)',
   const surface = layers(g('surface'), byMode(WHITE, g(1)))
   it.each([
     ['card surface → color-panel + gray-a5', 'card', { variant: 'surface' }, { bg: g('panel'), ring: g('a5') }],
-    ['card surface :active → gray-a6 ring', 'card', { variant: 'surface', pressed: true }, { bg: g('panel'), ring: g('a6') }],
+    // @media (pointer: coarse) :active::before → gray-a4 over the fill
+    ['card surface :active → gray-a6 ring, gray-a4 over the panel', 'card', { variant: 'surface', pressed: true }, { bg: layers(g('a4'), g('panel')), ring: g('a6') }],
+    ['card classic :active → gray-a4 over the panel', 'card', { variant: 'classic', pressed: true }, { bg: layers(g('a4'), g('panel')) }],
+    ['checkbox card :active → gray-a4 over the surface', 'checkboxCard', { variant: 'surface', pressed: true }, { bg: layers(g('a4'), surface), ring: g('a5') }],
+    ['checkbox card classic :active', 'checkboxCard', { variant: 'classic', pressed: true }, { bg: layers(g('a4'), surface) }],
+    ['checkbox card :disabled ignores the press', 'checkboxCard', { variant: 'surface', disabled: true, pressed: true }, { bg: layers(g('a2'), surface) }],
     ['card classic → color-panel + classic border', 'card', { variant: 'classic' }, { bg: g('panel'), ring: classicBorder }],
     ['card classic :active', 'card', { variant: 'classic', pressed: true }, { ring: byMode(g('a4'), g('a6')) }],
     ['card ghost :active', 'card', { variant: 'ghost', pressed: true }, { bg: g('a4') }],
@@ -140,6 +172,9 @@ describe('text inputs (text-field.css, text-area.css)', () => {
     ['.rt-TextFieldSlot[data-accent-color] → accent-a11', 'textFieldSlot', { variant: 'soft', own: true }, { text: c('a11') }],
     ['text field soft placeholder 0.6', 'textField', { variant: 'soft' }, { bg: c('a3'), text: c(12), placeholder: fade(c(12), 0.6) }],
     ['text area soft placeholder 0.65', 'textArea', { variant: 'soft' }, { placeholder: fade(c(12), 0.65) }],
+    // --text-field-border-width / --text-area-border-width: 0px
+    ['soft has no border', 'textField', { variant: 'soft' }, { border: undefined }],
+    ['soft :disabled has no border', 'textArea', { variant: 'soft', disabled: true }, { border: undefined }],
     ['surface :disabled', 'textField', { variant: 'surface', disabled: true },
       { bg: layers(g('a2'), g('surface')), border: g('a6'), text: g('a11'), placeholder: fade(g('a10'), 0.5) }],
     ['classic :disabled keeps shadow-1', 'textField', { variant: 'classic', disabled: true }, { border: SHADOW_1_RING }],
@@ -180,7 +215,7 @@ describe('kbd (kbd.css)', () => {
     expect(paints('kbd', { variant: 'classic' })).toMatchObject({
       bg: g(1),
       text: g(12),
-      ring: byMode(g('a5'), g('a7')),
+      border: byMode(g('a5'), g('a7')),
       bottomEdge: byMode(g('a7'), blackA(11)),
       highlight: byMode(g('a3'), g('a11')),
     })
@@ -257,8 +292,8 @@ describe('shadows and bevel (classic look)', () => {
   // .rt-SwitchThumb: a drop shadow in every variant; [data-disabled] 0 1px 3px black-a1
   it.each(['classic', 'surface', 'soft'] as const)('switch %s thumb shadow, lighter when disabled', variant => {
     const thumb = { color: raw('#000000'), offsetY: 1, radius: 1.5 }
-    expect(paints('switch', { variant }).thumbShadow).toEqual({ ...thumb, opacity: 0.15, elevation: 1 })
-    expect(paints('switch', { variant, disabled: true }).thumbShadow).toEqual({ ...thumb, opacity: 0.05, elevation: 0 })
+    expect(paints('switch', { variant }).thumb.shadow).toEqual({ ...thumb, opacity: 0.15, elevation: 1 })
+    expect(paints('switch', { variant, disabled: true }).thumb.shadow).toEqual({ ...thumb, opacity: 0.05, elevation: 0 })
   })
 
   // --kbd-box-shadow outer drop shadow: 0 0.08em 0.17em gray-a7 (dark black-a12)
@@ -297,16 +332,16 @@ describe('DataList label (data-list.css)', () => {
 
 describe('segmented (segmented-control.css)', () => {
   it.each([
-    ['.rt-SegmentedControlRoot', { variant: 'surface' }, { bg: layers(g('a3'), g('surface')), text: g(12), indicator: byMode(WHITE, g('a3')), indicatorRing: g('a4'), separator: g('a4') }],
-    ['.rt-variant-classic indicator --shadow-2', { variant: 'classic' }, { indicatorRing: g('a3') }],
-    ['[data-disabled]', { variant: 'surface', disabled: true }, { bg: layers(g('a3'), g(3)), text: g('a8'), indicator: g('a3') }],
+    ['.rt-SegmentedControlRoot', { variant: 'surface' }, { bg: layers(g('a3'), g('surface')), text: g(12), indicator: { bg: byMode(WHITE, g('a3')), border: g('a4') }, separator: g('a4') }],
+    ['.rt-variant-classic indicator --shadow-2', { variant: 'classic' }, { indicator: { border: g('a3') } }],
+    ['[data-disabled]', { variant: 'surface', disabled: true }, { bg: layers(g('a3'), g(3)), text: g('a8'), indicator: { bg: g('a3') } }],
   ] as const)('%s', (_selector, state, expected) => {
     expect(paints('segmented', state)).toMatchObject(expected)
   })
   it('classic adds a drop shadow; disabled drops ring and shadow', () => {
-    expect(paints('segmented', { variant: 'classic' }).indicatorShadow).toBeDefined()
-    expect(paints('segmented', { variant: 'surface' }).indicatorShadow).toBeUndefined()
-    expect(paints('segmented', { variant: 'classic', disabled: true })).not.toHaveProperty('indicatorRing')
+    expect(paints('segmented', { variant: 'classic' }).indicator.shadow).toBeDefined()
+    expect(paints('segmented', { variant: 'surface' }).indicator.shadow).toBeUndefined()
+    expect(paints('segmented', { variant: 'classic', disabled: true }).indicator).toEqual({ bg: g('a3') })
   })
 })
 
@@ -320,14 +355,31 @@ describe('tab list (base-tab-list.css)', () => {
   })
 })
 
+describe('theme panel (theme-panel.css)', () => {
+  it('the panel is gray-2 with a gray-6 border', () => {
+    expect(paints('themePanel', {})).toEqual({ bg: g(2), border: g(6) })
+  })
+  it.each([
+    ['.rt-ThemePanelRadioCard', { kind: 'card' }, { ring: g(7), ringWidth: 1 }],
+    ['.rt-ThemePanelRadioCard checked: a 2px gray-12 outline', { kind: 'card', checked: true }, { ring: g(12), ringWidth: 2 }],
+    ['a swatch has no ring', { kind: 'swatch' }, { ringWidth: 2 }],
+    ['a checked swatch', { kind: 'swatch', checked: true }, { ring: g(12), ringWidth: 2 }],
+  ] as const)('%s', (_selector, state, expected) => {
+    expect(paints('themePanelOption', state)).toEqual(expected)
+  })
+})
+
 describe('slider (slider.css)', () => {
   it.each([
-    ['.rt-variant-surface', { variant: 'surface' }, { track: g('a3'), trackBorder: g('a5'), range: c('track'), rangeBorder: g('a5'), thumb: WHITE, thumbRing: blackA(4) }],
-    ['.rt-variant-classic', { variant: 'classic' }, { track: g('a3'), trackBorder: SHADOW_1_RING, range: c('track'), thumbRing: blackA(3) }],
-    ['.rt-variant-soft', { variant: 'soft' }, { track: layers(whiteA(1), g('a4')), range: layers(c('a5'), c(6)) }],
-    ['.rt-high-contrast range (light only black-a8)', { variant: 'surface', highContrast: true }, { range: layers(byMode(blackA(8), TRANSPARENT), c('track')) }],
-    ['[data-disabled] surface', { variant: 'surface', disabled: true }, { range: TRANSPARENT, thumb: g(1), thumbRing: g(6), trackBorder: g('a4') }],
-    ['[data-disabled] soft', { variant: 'soft', disabled: true }, { range: TRANSPARENT, thumbRing: g(5) }],
+    ['.rt-variant-surface', { variant: 'surface' }, { track: { bg: g('a3'), ring: g('a5') }, range: { bg: c('track'), ring: g('a5') }, thumb: { bg: WHITE, border: blackA(4) } }],
+    ['.rt-variant-classic', { variant: 'classic' }, { track: { bg: g('a3'), ring: SHADOW_1_RING }, range: { bg: c('track') }, thumb: { border: blackA(3) } }],
+    ['.rt-variant-soft', { variant: 'soft' }, { track: { bg: layers(whiteA(1), g('a4')) }, range: { bg: layers(c('a5'), c(6)) } }],
+    ['.rt-high-contrast range (light only black-a8)', { variant: 'surface', highContrast: true }, { range: { bg: layers(byMode(blackA(8), TRANSPARENT), c('track')) } }],
+    // background-image: accent-a5, then the high-contrast layer, over background-color accent-6
+    ['.rt-variant-soft.rt-high-contrast range: accent-a5 on top', { variant: 'soft', highContrast: true },
+      { range: { bg: layers(c('a5'), layers(byMode(blackA(8), TRANSPARENT), c(6))) } }],
+    ['[data-disabled] surface', { variant: 'surface', disabled: true }, { range: { bg: TRANSPARENT }, thumb: { bg: g(1), border: g(6) }, track: { ring: g('a4') } }],
+    ['[data-disabled] soft', { variant: 'soft', disabled: true }, { range: { bg: TRANSPARENT }, thumb: { border: g(5) } }],
   ] as const)('%s', (_selector, state, expected) => {
     expect(paints('slider', state)).toMatchObject(expected)
   })
@@ -355,6 +407,17 @@ describe('dialog (base-dialog.css)', () => {
   })
 })
 
+describe('popper panel (popover.css, hover-card.css, shadow.css)', () => {
+  it.each([
+    ['--shadow-5 (Popover, menus, Select)', 'light', undefined, { opacity: 0.12, offsetY: 8, radius: 20 }],
+    ['--shadow-4 (HoverCard)', 'light', 4, { opacity: 0.05, offsetY: 5, radius: 13 }],
+    ['dark --shadow-5', 'dark', undefined, { opacity: 0.4, offsetY: 8, radius: 20 }],
+    ['dark --shadow-4', 'dark', 4, { opacity: 0.22, offsetY: 5, radius: 13 }],
+  ] as const)('%s', (_token, appearance, level, shadow) => {
+    expect(getVariantPaints('popperPanel', { appearance, level })).toMatchObject({ bg: byMode(WHITE, g(2)), shadow })
+  })
+})
+
 describe('tooltip (tooltip.css)', () => {
   it('gray-12 background, gray-1 text (inverted by the scale in dark mode)', () => {
     expect(paints('tooltip', {})).toEqual({ bg: g(12), text: g(1) })
@@ -366,10 +429,18 @@ describe('menus (base-menu.css)', () => {
     ['.rt-BaseMenuItem', { variant: 'solid' }, { text: g(12), shortcut: g('a11') }],
     ['solid [data-highlighted]', { variant: 'solid', highlighted: true }, { bg: c(9), text: c('contrast') }],
     ['solid .rt-high-contrast [data-highlighted]', { variant: 'solid', highlighted: true, highContrast: true }, { bg: c(12), text: c(1) }],
-    ['high contrast keeps accent-9 on a colored item', { variant: 'solid', highlighted: true, highContrast: true, hasColor: true }, { bg: c(9), text: c('contrast') }],
+    ['high contrast keeps accent-9 on an item with its own color', { variant: 'solid', highlighted: true, highContrast: true, own: true }, { bg: c(9), text: c('contrast') }],
     ['soft [data-highlighted]', { variant: 'soft', highlighted: true }, { bg: c('a4'), text: g(12) }],
-    ['[data-accent-color]', { variant: 'solid', hasColor: true }, { text: c('a11') }],
+    ['.rt-BaseMenuItem[data-accent-color] (its own color)', { variant: 'solid', own: true }, { text: c('a11') }],
+    // hasColor is the Content's color too: it only re-points the accent
+    ['a Content color leaves the text gray-12', { variant: 'solid', hasColor: true }, { text: g(12) }],
+    ['a Content color keeps the high-contrast highlight', { variant: 'solid', highlighted: true, highContrast: true, hasColor: true }, { bg: c(12), text: c(1) }],
     ['[data-disabled]', { variant: 'solid', disabled: true, highlighted: true }, { text: g('a8') }],
+    ['.rt-BaseMenuSubTriggerIcon', { variant: 'solid' }, { chevron: g(12) }],
+    ['.rt-BaseMenuSubTriggerIcon [data-disabled]', { variant: 'solid', disabled: true }, { chevron: g(12) }],
+    ['.rt-BaseMenuSubTriggerIcon soft [data-highlighted]', { variant: 'soft', highlighted: true }, { chevron: g(12) }],
+    ['.rt-BaseMenuSubTriggerIcon solid [data-highlighted]', { variant: 'solid', highlighted: true }, { chevron: c('contrast') }],
+    ['.rt-BaseMenuSubTriggerIcon solid .rt-high-contrast [data-highlighted]', { variant: 'solid', highlighted: true, highContrast: true }, { chevron: c(1) }],
     ['solid SubTrigger [data-state=open]', { variant: 'solid', subOpen: true }, { bg: g('a3') }],
     ['soft SubTrigger [data-state=open]', { variant: 'soft', subOpen: true }, { bg: c('a3') }],
   ] as const)('%s', (_selector, state, expected) => {
@@ -392,6 +463,12 @@ describe('select trigger (select.css)', () => {
     ["ghost [data-state='open']", { variant: 'ghost', open: true }, { bg: c('a3') }],
     ['surface :disabled', { variant: 'surface', disabled: true }, { bg: g('a2'), ring: g('a6'), text: g('a11'), icon: g('a9') }],
     ['soft :disabled', { variant: 'soft', disabled: true }, { bg: g('a3'), text: g('a11') }],
+    ['surface :disabled [data-placeholder]', { variant: 'surface', disabled: true }, { placeholder: g('a10') }],
+    ['classic :disabled [data-placeholder]', { variant: 'classic', disabled: true }, { placeholder: g('a10') }],
+    ['soft :disabled [data-placeholder]', { variant: 'soft', disabled: true }, { placeholder: fade(c(12), 0.6) }],
+    ['ghost :disabled [data-placeholder]', { variant: 'ghost', disabled: true }, { placeholder: fade(c(12), 0.6) }],
+    ['.rt-variant-classic', { variant: 'classic' }, { ring: byMode(g('a5'), whiteA(4)) }],
+    ["classic [data-state='open']", { variant: 'classic', open: true }, { ring: layers(g('a3'), byMode(g('a5'), whiteA(4))) }],
   ] as const)('%s', (_selector, state, expected) => {
     expect(paints('selectTrigger', state)).toMatchObject(expected)
   })

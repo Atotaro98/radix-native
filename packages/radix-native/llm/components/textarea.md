@@ -19,11 +19,11 @@ Same as TextField (extends `TextInputProps` minus `style` and `multiline`).
 
 ## Size reference
 
-| Size | Padding-x | Padding-y | Font-size |
-|------|-----------|-----------|-----------|
-| 1 | 6px | 4px | 12px (fs-1) |
-| 2 | 8px | 6px | 14px (fs-2) |
-| 3 | 12px | 8px | 16px (fs-3) |
+| Size | Padding-x | Padding-y | Font-size | Min-height |
+|------|-----------|-----------|-----------|------------|
+| 1 | 6px | 4px | 12px (fs-1) | 48px |
+| 2 | 8px | 6px | 14px (fs-2) | 64px |
+| 3 | 12px | 8px | 16px (fs-3) | 80px |
 
 ## Variant color behavior
 

@@ -9,7 +9,7 @@
  *  - Equal-width column grids: `<Grid columns={3} gap={3}>…</Grid>`
  *  - Theme-aware gap, padding, margin, background, and radius tokens
  *  - Consistent spacing via `gap` / `gapX` / `gapY` (mapped to space tokens)
- *  - Alignment of items within the grid via `align` / `justify`
+ *  - Vertical alignment of items within their row via `align`
  *
  * ─── What it CANNOT do (CSS Grid limitations in RN) ────────────────────────────
  *  - Mixed-width column templates (e.g. `"1fr 2fr"`, `"200px 1fr"`)
@@ -39,7 +39,7 @@ import { ColumnRows } from '../internal/ColumnRows'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type GridAlign = 'start' | 'center' | 'end' | 'stretch'
+export type GridAlign = 'start' | 'center' | 'end' | 'baseline' | 'stretch'
 export type GridJustify = 'start' | 'center' | 'end' | 'between'
 
 export interface GridProps extends NativeViewProps, LayoutProps, GapProps {
@@ -47,8 +47,13 @@ export interface GridProps extends NativeViewProps, LayoutProps, GapProps {
   columns?: number
   /** Cross-axis alignment of items within their cells. */
   align?: GridAlign
-  /** Horizontal alignment of items within their cells ('between' stretches them). */
+  /**
+   * CSS `justify-content` of the grid: where the columns go when they are narrower than the grid.
+   * Equal-width (`1fr`) columns always fill it, so this changes nothing here, as in Radix.
+   */
   justify?: GridJustify
+  /** `'none'` hides the grid. Radix's `'inline-grid'` has no React Native equivalent. */
+  display?: 'none' | 'grid'
 }
 
 // ─── Alignment helpers ────────────────────────────────────────────────────────
@@ -57,35 +62,31 @@ const ALIGN_MAP: Record<GridAlign, ViewStyle['alignItems']> = {
   start: 'flex-start',
   center: 'center',
   end: 'flex-end',
+  baseline: 'baseline',
   stretch: 'stretch',
 }
 
-const JUSTIFY_MAP: Record<GridJustify, ViewStyle['alignItems']> = {
-  start: 'flex-start',
-  center: 'center',
-  end: 'flex-end',
-  between: 'stretch',
-}
+const HIDDEN = { display: 'none' } as const
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function Grid(props: GridProps) {
   const {
     style: layoutStyle,
-    rest: { columns = 1, gap, gapX, gapY, align, justify, style, children, ...rest },
+    // `justify` is taken out so it does not reach the View: see GridProps
+    rest: { columns = 1, gap, gapX, gapY, align, justify: _justify, display, style, children, ...rest },
   } = useLayoutStyle(props)
   const { space } = useMetrics()
   const columnGap = space(gapX ?? gap ?? 0)
   const rowGap = space(gapY ?? gap ?? 0)
 
   return (
-    <View style={[layoutStyle, style]} {...rest}>
+    <View style={[layoutStyle, display === 'none' && HIDDEN, style]} {...rest}>
       <ColumnRows
         columns={columns}
         columnGap={columnGap}
         rowGap={rowGap}
         alignItems={ALIGN_MAP[align ?? 'stretch']}
-        cellAlignItems={justify ? JUSTIFY_MAP[justify] : undefined}
       >
         {children}
       </ColumnRows>

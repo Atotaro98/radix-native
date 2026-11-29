@@ -58,12 +58,12 @@ describe.each([
   { name: 'RadioCards', Cards: RadioCards, role: 'radio' },
 ] as const)('$name item size (Radix)', ({ name, Cards, role }) => {
   // .rt-CheckboxCardsRoot / .rt-RadioCardsRoot :where(.rt-r-size-N): padding-x space-3/4/5,
-  // padding-y space-3/1.2, space-4*0.875, space-5/1.2, font-size-2/3/4, radius-3/3/4.
+  // padding-y space-3/1.2, space-4*0.875, space-5/1.2, font-size-2/2/3, radius-3/3/4.
   // CheckboxCards: padding-right = padding-x * 2 + checkbox size (14/16/20), Checkbox at padding-x.
   it.each<[1 | 2 | 3, number, number, number, number, number]>([
     [1, 12, 10, 14, 6, 14],
-    [2, 16, 14, 16, 6, 16],
-    [3, 24, 20, 18, 8, 20],
+    [2, 16, 14, 14, 6, 16],
+    [3, 24, 20, 16, 8, 20],
   ])('size %i: %ipx × %ipx padding, %ipx text, %ipx radius', (size, x, y, fontSize, radius, checkbox) => {
     renderWithTheme(
       <Cards size={size}>
@@ -108,7 +108,7 @@ describe('Avatar', () => {
 })
 
 describe('selection card auto-fit grid', () => {
-  // radioCardsRootPropDefs / checkboxCardsRootPropDefs columns: repeat(auto-fit, minmax(160px, 1fr))
+  // radioCardsRootPropDefs columns: repeat(auto-fit, minmax(160px, 1fr)); checkboxCardsRootPropDefs: minmax(200px, 1fr)
   const basis = () =>
     screen.UNSAFE_root.findAll((n: Node) => typeof n.type === 'string' && flat(n).flexBasis !== undefined)
       .map((n: Node) => flat(n).flexBasis)
@@ -124,32 +124,32 @@ describe('selection card auto-fit grid', () => {
     expect(basis()).toEqual([160, 160])
   })
 
-  it('CheckboxCards cells keep a plain 160px minimum at 90% scaling', () => {
+  it('CheckboxCards cells keep a plain 200px minimum at 90% scaling', () => {
     renderWithTheme(
       <CheckboxCards>
         <CheckboxCards.Item value="a">A</CheckboxCards.Item>
       </CheckboxCards>,
       { scaling: '90%' },
     )
-    expect(basis()).toEqual([160])
+    expect(basis()).toEqual([200])
   })
 })
 
 describe('lengths relative to the text size (em)', () => {
-  // .rt-Kbd: min-width 1.75em, line-height 1.7em, padding 0 0.5em 0.05em; em = 0.75 × size-2 or 0.8 × size-N
+  // .rt-Kbd: min-width 1.75em, line-height 1.7em, padding 0 0.5em 0.05em; em = 0.75 × the body size (size 3) or 0.8 × size-N
   it.each<[string, () => React.ReactElement, number, number, number, number]>([
-    ['default (0.75 × 14 → 11px)', () => <Kbd testID="k">K</Kbd>, 19, 19, 6, 1],
+    ['default (0.75 × 16 → 12px)', () => <Kbd testID="k">K</Kbd>, 21, 20, 6, 1],
     ['size 3 (0.8 × 16 → 13px)', () => <Kbd size={3} testID="k">K</Kbd>, 23, 22, 7, 1],
   ])('Kbd %s', (_, kbd, minWidth, minHeight, paddingHorizontal, paddingBottom) => {
     renderWithTheme(kbd())
     expect(flat(screen.getByTestId('k'))).toMatchObject({ minWidth, minHeight, paddingHorizontal, paddingBottom })
   })
 
-  // .rt-Code: padding 0.1em 0.25em; size 6 = 0.95 × 24 → 23px
+  // .rt-Code: padding 0.1em 0.25em; size 6 = 0.95 × 0.95 × 24 → 22px, ghost 0.95 × 24 → 23px
   it('Code pads 0.1em / 0.25em, ghost not at all', () => {
     renderWithTheme(<><Code size={6} testID="c">x</Code><Code size={6} variant="ghost" testID="g">x</Code></>)
-    expect(flat(screen.getByTestId('c'))).toMatchObject({ paddingVertical: 2, paddingHorizontal: 6 })
-    expect(flat(screen.getByTestId('g'))).toMatchObject({ paddingVertical: 0, paddingHorizontal: 0 })
+    expect(flat(screen.getByTestId('c'))).toMatchObject({ fontSize: 22, paddingVertical: 2, paddingHorizontal: 6 })
+    expect(flat(screen.getByTestId('g'))).toMatchObject({ fontSize: 23, paddingVertical: 0, paddingHorizontal: 0 })
   })
 
   // .rt-Blockquote: border-left max(space-1, 0.25em); padding-left min(space-5, max(space-3, 0.5em))

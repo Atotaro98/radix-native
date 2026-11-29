@@ -1,4 +1,4 @@
-export { Text, type TextProps, type TextSize, type TextWeight, type TextAlign, type TextWrap } from './Text'
+export { Text, type TextProps, type TextSize, type TextWeight, type TextAlign, type TextWrap, type TextTrim } from './Text'
 export { Heading, type HeadingProps, type HeadingSize } from './Heading'
 export { Link, type LinkProps, type LinkUnderline } from './Link'
 export { Blockquote, type BlockquoteProps } from './Blockquote'

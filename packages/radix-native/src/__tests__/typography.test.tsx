@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react-native'
 import { Text, Link, Code, Heading, Strong, Em, Quote, Kbd, Button, Badge, Avatar, TextArea } from '../index'
 import { SYSTEM_SERIF } from '../utils/textStyle'
 import { renderWithTheme } from './helpers/render'
-import { indigo, slate } from '../tokens/colors'
+import { blue, indigo, red, slate } from '../tokens/colors'
 
 const styleOf = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style)
 
@@ -24,6 +24,18 @@ describe('Text', () => {
     expect(inner.fontSize).toBeUndefined()
     expect(inner.color).toBeUndefined()
     expect(inner.fontWeight).toBe('700')
+  })
+
+  // text.css `:where([data-accent-color]:not(.radix-themes)) &:where(.rt-high-contrast)`
+  it('highContrast without a color is step 12 of the surrounding text’s color', () => {
+    renderWithTheme(<Text color="red">a <Text highContrast>b</Text><Text>c</Text></Text>)
+    expect(styleOf('b').color).toBe(red.light[12])
+    expect(styleOf('c').color).toBeUndefined()
+  })
+
+  it('highContrast without a color anywhere has no color of its own', () => {
+    renderWithTheme(<Text>a <Text highContrast>b</Text></Text>)
+    expect(styleOf('b').color).toBeUndefined()
   })
 
   it('nested Text with an explicit size still applies it', () => {
@@ -55,6 +67,27 @@ describe('Link', () => {
     expect(link.textDecorationLine).toBe('underline')
   })
 
+  // link.css `:where([data-accent-color]:not(.radix-themes, .rt-high-contrast)) &:where([data-accent-color=''])`
+  it('without a color, inside a colored text: that color at step 12, underlined', () => {
+    renderWithTheme(<Text color="red">a <Link>b</Link><Text>c <Link>d</Link></Text><Link color="blue">e</Link></Text>)
+    expect(styleOf('b')).toMatchObject({ color: red.light[12], textDecorationLine: 'underline', textDecorationColor: red.light.a6 })
+    expect(styleOf('d').color).toBe(red.light[12])
+    expect(styleOf('e').color).toBe(blue.light.a11)
+  })
+
+  it('inside a high-contrast colored text it keeps step a11 of that color', () => {
+    renderWithTheme(<Text color="red" highContrast>a <Link>b</Link><Link highContrast>c</Link></Text>)
+    expect(styleOf('b').color).toBe(red.light.a11)
+    expect(styleOf('c').color).toBe(red.light[12])
+  })
+
+  it('trim removes the leading, like Text', () => {
+    renderWithTheme(<><Link trim="both">a</Link><Text trim="both">b</Text></>)
+    const { marginTop, marginBottom } = styleOf('b')
+    expect(marginTop).toBeLessThan(0)
+    expect(styleOf('a')).toMatchObject({ marginTop, marginBottom })
+  })
+
   it('standalone link: size 3, no underline in auto mode', () => {
     renderWithTheme(<Link>Standalone</Link>)
     expect(styleOf('Standalone')).toMatchObject({ fontSize: 16, textDecorationLine: 'none' })
@@ -63,15 +96,36 @@ describe('Link', () => {
 })
 
 describe('Code', () => {
-  it('renders at 0.95em of the surrounding text and uses a monospace font', () => {
+  // code.css --code-variant-font-size-adjust: 0.95 × 0.95, ghost 0.95
+  it('renders at 0.9025em of the surrounding text (ghost 0.95em) and uses a monospace font', () => {
     renderWithTheme(
       <Text size={5}>
-        Run <Code>yarn</Code>
+        Run <Code>yarn</Code> or <Code variant="ghost">npm</Code>
       </Text>,
     )
     const code = styleOf('yarn')
-    expect(code.fontSize).toBe(19) // 20 * 0.95
+    expect(code.fontSize).toBe(18) // 20 × 0.9025
+    expect(styleOf('npm').fontSize).toBe(19) // 20 × 0.95
     expect(code.fontFamily).toBeTruthy()
+  })
+
+  it('adds the surrounding text’s letter spacing to its own', () => {
+    renderWithTheme(<Text size={9}>a <Code variant="ghost">b</Code></Text>)
+    expect(styleOf('b').letterSpacing).toBeCloseTo((-0.007 - 0.025) * 57)
+  })
+
+  // code.css .rt-variant-solid: var(--accent-a9); high contrast accent-12
+  it('solid is filled with accent-a9, accent-12 in high contrast', () => {
+    renderWithTheme(<><Code variant="solid">a</Code><Code variant="solid" highContrast>b</Code></>)
+    expect(styleOf('a').backgroundColor).toBe(indigo.light.a9)
+    expect(styleOf('b').backgroundColor).toBe(indigo.light[12])
+  })
+
+  it('without a color works in the surrounding text’s', () => {
+    renderWithTheme(<Text color="red">a <Code>b</Code><Code variant="ghost">c</Code><Code variant="ghost" highContrast>d</Code></Text>)
+    expect(styleOf('b')).toMatchObject({ color: red.light.a11, backgroundColor: red.light.a3 })
+    expect(styleOf('c').color).toBeUndefined()
+    expect(styleOf('d').color).toBe(red.light[12])
   })
 })
 

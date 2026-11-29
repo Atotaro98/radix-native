@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react'
+import React, { useState } from 'react'
 import { View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 import { useMetrics } from '../../hooks/useMetrics'
 import { useVariantColors } from '../../hooks/useVariantColors'
+import { useMargins } from '../../hooks/useMargins'
+import type { MarginProps } from '../../types/marginProps'
 import type { SpaceToken } from '../../tokens/spacing'
 import type { RadiusLevel } from '../../tokens/radius'
 import type { AccentColor } from '../../tokens/colors/types'
@@ -10,7 +12,7 @@ import { useTextStyle } from '../../hooks/useTextStyle'
 import type { TextSize } from '../typography/Text'
 import { ToggleSurface, useToggleGeometry, type ToggleKind } from './ToggleSurface'
 import { paintSurface } from './surface'
-import { InsetContext, type InsetValues } from '../layout/InsetContext'
+import { InsetContainer } from '../layout/InsetContext'
 import { ColumnRows, AutoFitRows } from './ColumnRows'
 import {
   createSelectionFamily,
@@ -31,14 +33,32 @@ export type SelectionCardVariant = CardItemVariant
  * - item padding-x: var(--space-3/4/5) → 12 / 16 / 24px
  * - item padding-y: calc(var(--space-3) / 1.2), calc(var(--space-4) * 0.875),
  *   calc(var(--space-5) / 1.2) → 10 / 14 / 20px
- * - item font-size: var(--font-size-2/3/4); item radius: var(--radius-3/3/4)
+ * - item font-size: var(--font-size-2/2/3); item radius: var(--radius-3/3/4)
  * A checkbox card's padding-right is padding-x * 2 + checkbox size, leaving
  * room for the Checkbox at the trailing edge.
  */
 const CARD_SIZE: Record<SelectionCardSize, { paddingX: number; paddingY: number; fontSize: TextSize; radiusLevel: RadiusLevel }> = {
   1: { paddingX: 12, paddingY: 10, fontSize: 2, radiusLevel: 3 },
-  2: { paddingX: 16, paddingY: 14, fontSize: 3, radiusLevel: 3 },
-  3: { paddingX: 24, paddingY: 20, fontSize: 4, radiusLevel: 4 },
+  2: { paddingX: 16, paddingY: 14, fontSize: 2, radiusLevel: 3 },
+  3: { paddingX: 24, paddingY: 20, fontSize: 3, radiusLevel: 4 },
+}
+
+interface CardState {
+  variant: SelectionCardVariant
+  color?: AccentColor
+  highContrast?: boolean
+  checked: boolean
+  disabled: boolean
+}
+
+/** Each family's recipe with the state it decides: only a checkbox card has a pressed fill. */
+const CARD_COLORS = {
+  checkboxCard: function useCheckboxCardColors(state: CardState, pressed: boolean) {
+    return useVariantColors('checkboxCard', { ...state, pressed })
+  },
+  radioCard: function useRadioCardColors(state: CardState) {
+    return useVariantColors('radioCard', state)
+  },
 }
 
 interface SelectionCardProps<P extends object> {
@@ -55,6 +75,8 @@ interface SelectionCardProps<P extends object> {
   highContrast?: boolean
   /** Indicator shown at the trailing edge (checkbox cards), not interactive. */
   indicator?: { kind: ToggleKind<P>; props: P }
+  /** .rt-RadioCardsItem `justify-content: center`: the content sits in the middle of the card. */
+  centered?: boolean
   children?: React.ReactNode
   style?: StyleProp<ViewStyle>
 }
@@ -80,11 +102,17 @@ export function SelectionCard<P extends object>({
   color,
   highContrast,
   indicator,
+  centered = false,
   children,
   style,
 }: SelectionCardProps<P>) {
   const metrics = useMetrics()
-  const colors = useVariantColors(recipe, { variant, color, highContrast, checked, disabled })
+  // The card's fill follows the press (the recipe decides for which family); the Toggle
+  // surface composes these handlers with its own
+  const [pressed, setPressed] = useState(false)
+  // A card's family never changes, so the hook it calls is the same on every render
+  const useColors = CARD_COLORS[recipe]
+  const colors = useColors({ variant, color, highContrast, checked, disabled }, pressed && !disabled)
 
   const cfg = CARD_SIZE[size]
   const paddingX = metrics.px(cfg.paddingX)
@@ -98,6 +126,7 @@ export function SelectionCard<P extends object>({
   // Plain-text children: Radix item font size, gray-12 (disabled gray-a9)
   const label = useTextStyle({ size: cfg.fontSize, color: colors.text })
 
+  const paddingRight = indicator ? paddingX * 2 + indicatorWidth : paddingX
   const cardStyle: ViewStyle = {
     flexGrow: 1,
     position: 'relative',
@@ -105,25 +134,14 @@ export function SelectionCard<P extends object>({
     // .rt-CheckboxCardsItem / .rt-RadioCardsItem: display flex, align-items center, gap space-2
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: centered ? 'center' : 'flex-start',
     gap: metrics.space(2),
     paddingTop: paddingY,
-    paddingRight: indicator ? paddingX * 2 + indicatorWidth : paddingX,
+    paddingRight,
     paddingBottom: paddingY,
     paddingLeft: paddingX,
   }
 
-  // base-card.css: --inset-padding-* = item padding − border width
-  const paddingRight = cardStyle.paddingRight as number
-  const inset = useMemo<InsetValues>(() => ({
-    padding: {
-      top: paddingY - CARD_BORDER_WIDTH,
-      right: paddingRight - CARD_BORDER_WIDTH,
-      bottom: paddingY - CARD_BORDER_WIDTH,
-      left: paddingX - CARD_BORDER_WIDTH,
-    },
-    borderWidth: CARD_BORDER_WIDTH,
-    borderRadius,
-  }), [paddingX, paddingY, paddingRight, borderRadius])
 
   return (
     <ToggleSurface
@@ -131,14 +149,20 @@ export function SelectionCard<P extends object>({
       checked={checked}
       disabled={disabled}
       onPress={onPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
       color={color}
       borderRadius={borderRadius}
       style={[cardStyle, surface.style, style]}
     >
-      <InsetContext.Provider value={inset}>
-          {/* Plain strings must live inside <Text> in RN */}
-          {renderItemLabel(children, label, { flexShrink: 1 })}
-      </InsetContext.Provider>
+      <InsetContainer
+        padding={{ top: paddingY, right: paddingRight, bottom: paddingY, left: paddingX }}
+        borderWidth={CARD_BORDER_WIDTH}
+        borderRadius={borderRadius}
+      >
+        {/* Plain strings must live inside <Text> in RN */}
+        {renderItemLabel(children, label, { flexShrink: 1 })}
+      </InsetContainer>
       {indicator && geometry ? (
         // Trailing edge, vertically centered (Radix CSS)
         <View
@@ -158,34 +182,35 @@ const CARD_BORDER_WIDTH = 1
 
 /** The Root props CheckboxCards and RadioCards add to a Selection group's. */
 export interface CardGridProps {
-  /** Number of equal-width columns. Default: auto-fit (cards ≥ 160px, like Radix). */
+  /** Number of equal-width columns. Default: auto-fit (RadioCards ≥ 160px, CheckboxCards ≥ 200px, like Radix). */
   columns?: number
   /** Gap between cards as space token. Default: 4. */
   gap?: SpaceToken
 }
 
-// Radix radioCardsRootPropDefs / checkboxCardsRootPropDefs default
-// `columns: 'repeat(auto-fit, minmax(160px, 1fr))'`: a plain 160px, not scaled by --scaling.
-const AUTO_FIT_MIN_ITEM_WIDTH = 160
-
-/** Internal: the grid of CheckboxCards / RadioCards (Radix `repeat(auto-fit, minmax(160px, 1fr))`). */
-
-export function SelectionCardGrid({ role, accessibilityLabel, testID, style, extra: { columns, gap = 4 }, children }: SelectionLayoutProps<CardGridProps>) {
-  const { space } = useMetrics()
-  const resolvedGap = space(gap)
-  return (
-    <View role={role} accessibilityLabel={accessibilityLabel} testID={testID} style={style}>
-      {columns !== undefined ? (
-        <ColumnRows columns={columns} columnGap={resolvedGap} rowGap={resolvedGap} alignItems="stretch">
-          {children}
-        </ColumnRows>
-      ) : (
-        <AutoFitRows minItemWidth={AUTO_FIT_MIN_ITEM_WIDTH} gap={resolvedGap}>
-          {children}
-        </AutoFitRows>
-      )}
-    </View>
-  )
+/**
+ * Internal: the grid of CheckboxCards / RadioCards. Radix radioCardsRootPropDefs /
+ * checkboxCardsRootPropDefs default `columns: 'repeat(auto-fit, minmax(160px | 200px, 1fr))'`:
+ * a plain pixel minimum, not scaled by --scaling.
+ */
+function createCardGrid(minItemWidth: number) {
+  return function SelectionCardGrid({ role, accessibilityLabel, testID, style, extra: { columns, gap = 4 }, children }: SelectionLayoutProps<CardGridProps>) {
+    const { space } = useMetrics()
+    const resolvedGap = space(gap)
+    return (
+      <View role={role} accessibilityLabel={accessibilityLabel} testID={testID} style={style}>
+        {columns !== undefined ? (
+          <ColumnRows columns={columns} columnGap={resolvedGap} rowGap={resolvedGap} alignItems="stretch">
+            {children}
+          </ColumnRows>
+        ) : (
+          <AutoFitRows minItemWidth={minItemWidth} gap={resolvedGap}>
+            {children}
+          </AutoFitRows>
+        )}
+      </View>
+    )
+  }
 }
 
 // ─── Factory ────────────────────────────────────────────────────────────────────
@@ -196,7 +221,7 @@ type SelectionType = 'single' | 'multiple'
 export type SelectionCardsProps<T extends SelectionType> =
   SelectionFamilyRootProps<T, SelectionCardSize, SelectionCardVariant> & CardGridProps
 
-export interface SelectionCardsItemProps {
+export interface SelectionCardsItemProps extends MarginProps {
   /** Unique value identifying this card. */
   value: string
   /** Disables this card (a disabled group always wins). */
@@ -214,6 +239,8 @@ interface CardIndicatorProps {
   highContrast?: boolean
   checked: boolean
   disabled: boolean
+  /** base-checkbox.css alone: a disabled card's Checkbox is a transparent box with a ring. */
+  card: true
 }
 
 interface SelectionCardsConfig<T extends SelectionType> {
@@ -224,6 +251,8 @@ interface SelectionCardsConfig<T extends SelectionType> {
   /** Accessibility role of each card. */
   itemRole: 'checkbox' | 'radio'
   recipe: 'checkboxCard' | 'radioCard'
+  /** Minimum card width of the default auto-fit grid, in plain px (Radix: RadioCards 160, CheckboxCards 200). */
+  minItemWidth: number
   /** The Toggle shown at each card's trailing edge, if any (CheckboxCards). */
   kind?: ToggleKind<CardIndicatorProps>
 }
@@ -238,10 +267,12 @@ export function createSelectionCards<T extends SelectionType>({
   rootRole,
   itemRole,
   recipe,
+  minItemWidth,
   kind,
 }: SelectionCardsConfig<T>) {
-  function ItemView({ item, children, style }: SelectionCardsItemProps & { item: SelectionItem<SelectionShared<SelectionCardSize, SelectionCardVariant>> }) {
+  function ItemView({ item, children, style, m, mx, my, mt, mr, mb, ml }: SelectionCardsItemProps & { item: SelectionItem<SelectionShared<SelectionCardSize, SelectionCardVariant>> }) {
     const { size, variant, color, highContrast } = item.shared
+    const margins = useMargins({ m, mx, my, mt, mr, mb, ml })
     return (
       <SelectionCard
         recipe={recipe}
@@ -255,9 +286,11 @@ export function createSelectionCards<T extends SelectionType>({
         highContrast={highContrast}
         indicator={kind && {
           kind,
-          props: { size, variant: 'surface', color, highContrast, checked: item.checked, disabled: item.disabled },
+          props: { size, variant: 'surface', color, highContrast, checked: item.checked, disabled: item.disabled, card: true },
         }}
-        style={style}
+        // radio-cards.css centres the item's content; checkbox-cards.css does not
+        centered={recipe === 'radioCard'}
+        style={[margins, style]}
       >
         {children}
       </SelectionCard>
@@ -269,7 +302,7 @@ export function createSelectionCards<T extends SelectionType>({
     type,
     rootRole,
     size: 2,
-    Layout: SelectionCardGrid,
+    Layout: createCardGrid(minItemWidth),
     Item: ItemView,
   })
 }

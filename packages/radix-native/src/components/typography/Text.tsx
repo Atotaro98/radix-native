@@ -4,11 +4,12 @@ import type { StyleProp, TextStyle } from 'react-native'
 import { useVariantColors } from '../../hooks/useVariantColors'
 import { useMargins } from '../../hooks/useMargins'
 import { useTextStyle } from '../../hooks/useTextStyle'
-import type { WeightIntent, TextWrapMode } from '../../utils/textStyle'
+import type { WeightIntent, TextWrapMode, TextTrim } from '../../utils/textStyle'
 import type { FontSizeToken } from '../../tokens/typography'
 import type { AccentColor } from '../../tokens/colors/types'
 import type { MarginProps } from '../../types/marginProps'
 import type { NativeTextProps } from '../../types/nativeProps'
+import { useSurroundingColor } from './TextContext'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -17,6 +18,7 @@ export type TextWeight = WeightIntent
 export type TextAlign = 'left' | 'center' | 'right'
 /** 'pretty' and 'balance' are not supported in React Native and have no effect. */
 export type TextWrap = TextWrapMode
+export type { TextTrim }
 
 export interface TextProps extends NativeTextProps, MarginProps {
   /**
@@ -40,6 +42,11 @@ export interface TextProps extends NativeTextProps, MarginProps {
    */
   wrap?: TextWrap
   /**
+   * Removes the leading (the space a line adds above its capitals and below its baseline) at the
+   * start, the end or both, so the text lines up with what is next to it. Ignored on nested text.
+   */
+  trim?: TextTrim
+  /**
    * Text color from the theme palette.
    * When set: uses alpha step a11 (accessible foreground).
    * When not set: uses gray-12 (standard body text color), or inherits the
@@ -62,6 +69,7 @@ export function Text({
   align,
   truncate,
   wrap,
+  trim,
   color,
   highContrast,
   maxFontSizeMultiplier,
@@ -77,16 +85,22 @@ export function Text({
   //   color prop           → {color}-a11    (alpha step 11 — accessible foreground)
   //   no color, nested     → inherited from the parent text
   //   no color             → gray-12        (standard body text)
-  const colors = useVariantColors('text', { color, highContrast })
+  // text.css `:where([data-accent-color]:not(.radix-themes)) &:where(.rt-high-contrast)`:
+  //   highContrast alone, inside a colored text → that text's {color}-12
+  const around = useSurroundingColor()
+  const colors = useVariantColors('text', { color: color ?? (highContrast ? around.color : undefined), highContrast })
 
   const text = useTextStyle({
     inline: true,
+    accentColor: color,
+    highContrast,
     size,
     weight,
     color: colors.text,
     maxFontSizeMultiplier,
     truncate,
     wrap,
+    trim,
     margins,
   })
 

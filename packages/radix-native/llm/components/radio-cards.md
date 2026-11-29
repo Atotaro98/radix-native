@@ -36,6 +36,9 @@ import { RadioCards } from 'radix-native'
 | value | `string` | **required** | Unique value |
 | disabled | `boolean` | — | Disables this card (a disabled group always wins) |
 | children | `ReactNode` | — | Card content |
+| m, mx, my, mt, mr, mb, ml | `MarginToken` | — | Margin tokens |
+
+Item text size per `size`: 14 / 14 / 16px.
 
 ## Examples
 ```tsx
@@ -50,7 +53,7 @@ const [plan, setPlan] = useState('free')
 
 ## Layout and Inset
 
-Like Radix (`display: flex; align-items: center; gap: var(--space-2)`), an item lays its content out in a centered row with a `space-2` gap. Its border is a ring drawn over the content (`base-card.css`), and it provides the values an `Inset` inside it needs, so an image can bleed to the item's edge:
+Like Radix (`display: flex; align-items: center; gap: var(--space-2)`), an item lays its content out in a centered row with a `space-2` gap; RadioCards also centres the content horizontally (`justify-content: center`). Its border is a ring drawn over the content (`base-card.css`), and it provides the values an `Inset` inside it needs, so an image can bleed to the item's edge:
 
 ```tsx
 <RadioCards.Item value="1">

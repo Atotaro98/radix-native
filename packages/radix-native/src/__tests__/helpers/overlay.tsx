@@ -2,6 +2,7 @@ import React, { useImperativeHandle } from 'react'
 import { I18nManager, Pressable, Text } from 'react-native'
 import type { GestureResponderEvent } from 'react-native'
 import { act, fireEvent, screen } from '@testing-library/react-native'
+import type { DeviceState, OverlayDevice } from '../../components/internal/overlayDevice'
 
 /** A window rect as `measureInWindow` reports it: x, y, width, height. */
 export type WindowRect = readonly [x: number, y: number, width: number, height: number]
@@ -55,4 +56,33 @@ export function touchWindow(testID: string, x: number, y: number) {
 export const setRTL = (rtl: boolean) => {
   Object.defineProperty(I18nManager, 'isRTL', { configurable: true, get: () => rtl })
   Object.defineProperty(I18nManager, 'doLeftAndRightSwapInRTL', { configurable: true, get: () => true })
+}
+
+/**
+ * The device adapter for tests: provide it with `OverlayDeviceContext.Provider`
+ * and drive it — `rotate`, `showKeyboard`, `hideKeyboard` tell the open
+ * Anchored overlays the device changed, as React Native does after the frame.
+ */
+export function fakeDevice(initial: Partial<DeviceState> = {}) {
+  let state: DeviceState = { window: { width: 400, height: 800 }, keyboardTop: null, rtl: false, ...initial }
+  const listeners = new Set<() => void>()
+  const change = (next: Partial<DeviceState>) => act(() => {
+    state = { ...state, ...next }
+    listeners.forEach((changed) => changed())
+  })
+  const device: OverlayDevice = {
+    read: () => state,
+    subscribe: (changed) => {
+      listeners.add(changed)
+      return () => { listeners.delete(changed) }
+    },
+  }
+  return {
+    device,
+    rotate: (width: number, height: number) => change({ window: { width, height } }),
+    showKeyboard: (top: number) => change({ keyboardTop: top }),
+    hideKeyboard: () => change({ keyboardTop: null }),
+    /** How many open overlays are listening. */
+    watchers: () => listeners.size,
+  }
 }

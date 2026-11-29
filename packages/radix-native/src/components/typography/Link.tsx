@@ -8,7 +8,8 @@ import { isDev } from '../../utils/env'
 import type { FontSizeToken } from '../../tokens/typography'
 import type { AccentColor } from '../../tokens/colors/types'
 import type { MarginProps } from '../../types/marginProps'
-import type { TextWeight, TextWrap } from './Text'
+import type { TextWeight, TextWrap, TextTrim } from './Text'
+import { useSurroundingColor } from './TextContext'
 import type { NativeTextProps } from '../../types/nativeProps'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -31,13 +32,18 @@ export interface LinkProps extends NativeTextProps, MarginProps {
   truncate?: boolean
   /** Controls text wrapping. 'pretty'/'balance' are not supported in React Native, no-op. */
   wrap?: TextWrap
+  /** Removes the leading at the start, the end or both (see Text `trim`). Ignored on nested text. */
+  trim?: TextTrim
   /**
    * Underline visibility. Default: 'auto'.
    * 'auto' → no underline, unless highContrast is set or the link is nested in text.
    * 'hover' → no underline (hover does not exist on mobile).
    */
   underline?: LinkUnderline
-  /** Accent color for the link. Default: theme accent (accent-11). */
+  /**
+   * Accent color for the link. Default: theme accent (accent-a11) — or, inside a text with a
+   * `color`, that color at step 12, underlined.
+   */
   color?: AccentColor
   /** Switches color to step 12 and forces underline visible in 'auto' mode. */
   highContrast?: boolean
@@ -56,6 +62,7 @@ export function Link({
   weight,
   truncate,
   wrap,
+  trim,
   underline = 'auto',
   color,
   highContrast,
@@ -71,17 +78,25 @@ export function Link({
 
   // ─── Color ──────────────────────────────────────────────────────────────────
   // Radix: colored links use a11, highContrast → step 12. Same as Text.
-  const colors = useVariantColors('link', { color, highContrast })
+  // A link without `color` works in the surrounding text's accent, and when that text is not high
+  // contrast it stands out from it at step 12 with its underline (link.css
+  // `:where([data-accent-color]:not(.radix-themes, .rt-high-contrast)) &:where([data-accent-color=''])`)
+  const around = useSurroundingColor()
+  const contrasts = !!highContrast || (color === undefined && around.plain)
+  const colors = useVariantColors('link', { color: color ?? around.color, highContrast: contrasts })
   const linkColor = colors.text
 
   const text = useTextStyle({
     inline: true,
+    accentColor: color,
+    highContrast,
     size,
     weight,
     color: linkColor,
     maxFontSizeMultiplier,
     truncate,
     wrap,
+    trim,
     margins,
   })
 
@@ -94,7 +109,7 @@ export function Link({
   // for links inside running text (otherwise only color would distinguish them,
   // which fails WCAG 1.4.1 "Use of Color").
   const showUnderline =
-    underline === 'always' || (underline === 'auto' && (!!highContrast || text.isNested))
+    underline === 'always' || (underline === 'auto' && (contrasts || text.isNested))
   const textDecorationLine: TextStyle['textDecorationLine'] =
     showUnderline ? 'underline' : 'none'
   // Radix: accent-a5 for normal underline, accent-a6 for highContrast

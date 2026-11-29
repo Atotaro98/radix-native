@@ -57,7 +57,7 @@ export { ScrollArea, type ScrollAreaProps, type ScrollAreaSize, type ScrollAreaS
 
 // Components — Typography
 export {
-  Text, type TextProps, type TextSize, type TextWeight, type TextAlign, type TextWrap,
+  Text, type TextProps, type TextSize, type TextWeight, type TextAlign, type TextWrap, type TextTrim,
   Heading, type HeadingProps, type HeadingSize,
   Link, type LinkProps, type LinkUnderline,
   Blockquote, type BlockquoteProps,

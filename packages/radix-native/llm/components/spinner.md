@@ -11,7 +11,7 @@ import { Spinner } from 'radix-native'
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | size | `1 \| 2 \| 3` | `2` | Spinner size (16/20/25 px) |
-| loading | `boolean` | `true` | When false, renders children instead |
+| loading | `boolean` | `true` | When false, renders children instead. While `loading`, children keep their space (hidden) and the spinner is centred over them |
 | m, mx, my, mt, mr, mb, ml | `MarginToken` | — | Margin spacing tokens |
 
 ## Size reference

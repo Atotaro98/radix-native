@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo } from 'react'
 import { View } from 'react-native'
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, withRepeat, withSequence, interpolate, cancelAnimation, Easing } from 'react-native-reanimated'
+import Animated, { useSharedValue, useAnimatedStyle, useReducedMotion, withTiming, withRepeat, withSequence, withDelay, interpolate, interpolateColor, cancelAnimation, Easing } from 'react-native-reanimated'
 import type { ViewStyle, StyleProp } from 'react-native'
 import { useMetrics } from '../../hooks/useMetrics'
 import { useVariantColors } from '../../hooks/useVariantColors'
@@ -32,12 +32,32 @@ export interface ProgressProps extends NativeViewProps, MarginProps {
   value?: number
   /** Maximum value. Default: 100. */
   max?: number
+  /** Indeterminate only: how long the indicator takes to grow, as a CSS time. Default: '5s'. */
+  duration?: `${number}s` | `${number}ms`
   style?: StyleProp<ViewStyle>
 }
 
 // ─── Size mappings (Radix: space-1, space-2*0.75, space-2) ───────────────────
 
 const SIZE_HEIGHT: Record<ProgressSize, number> = { 1: 4, 2: 6, 3: 8 }
+
+// ─── Indeterminate (progress.css) ─────────────────────────────────────────────
+
+/** `--progress-duration: 5s`. */
+const DEFAULT_DURATION = 5000
+/** @keyframes rt-progress-indicator-indeterminate-grow: [share of the duration, scaleX]. */
+export const GROW_KEYFRAMES = [[0, 0.01], [0.2, 0.1], [0.3, 0.6], [0.4, 0.9], [0.5, 0.9], [1, 1]] as const
+/** Once grown the indicator rests 5s, fades to its low color in 2.5s, then alternates every 5s. */
+export const PULSE = { rest: 5000, fade: 2500, half: 5000 } as const
+/** CSS `ease`, the default timing function of every keyframe interval. */
+const EASE = Easing.bezier(0.25, 0.1, 0.25, 1)
+
+/** A CSS time (`'5s'`, `'800ms'`) in milliseconds; Radix's 5s for anything else. */
+export function parseDuration(duration: string | undefined): number {
+  const match = /^(\d*\.?\d+)(ms|s)$/.exec(duration ?? '')
+  if (!match) return DEFAULT_DURATION
+  return Number(match[1]) * (match[2] === 's' ? 1000 : 1)
+}
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -49,6 +69,7 @@ export function Progress({
   radius: radiusProp,
   value,
   max = 100,
+  duration,
   m, mx, my, mt, mr, mb, ml,
   style,
   ...rest
@@ -75,29 +96,48 @@ export function Progress({
   const colors = useVariantColors('progress', { variant, color, highContrast })
 
   // ─── Indeterminate animation ────────────────────────────────────────────
-  const animValue = useSharedValue(0)
+  // The indicator grows once and stays full; then its color pulses for as long as it shows.
+  // Under Reduce Motion it is full at once and does not pulse.
+  const reducedMotion = useReducedMotion()
+  const durationMs = parseDuration(duration)
+  // Starts where the keyframes do, so the first frame is not a full bar
+  const grow = useSharedValue(isIndeterminate && !reducedMotion ? GROW_KEYFRAMES[0][1] : 1)
+  /** 0 = the indicator's color, 1 = its low pulse color, 2 = its high one. */
+  const pulse = useSharedValue(0)
 
   useEffect(() => {
-    if (!isIndeterminate) return
+    if (!isIndeterminate || reducedMotion) {
+      grow.value = 1
+      pulse.value = 0
+      return
+    }
 
-    animValue.value = withRepeat(
+    grow.value = GROW_KEYFRAMES[0][1]
+    grow.value = withSequence(
+      ...GROW_KEYFRAMES.slice(1).map(([at, scale], i) =>
+        withTiming(scale, { duration: (at - GROW_KEYFRAMES[i][0]) * durationMs, easing: EASE })),
+    )
+    pulse.value = 0
+    pulse.value = withDelay(
+      durationMs + PULSE.rest,
       withSequence(
-        withTiming(1, { duration: 2000, easing: Easing.bezier(0.4, 0, 0.2, 1) }),
-        withTiming(0, { duration: 0 }),
+        withTiming(1, { duration: PULSE.fade, easing: EASE }),
+        withRepeat(withTiming(2, { duration: PULSE.half, easing: EASE }), -1, true),
       ),
-      -1,
     )
 
     return () => {
-      cancelAnimation(animValue)
-      animValue.value = 0
+      cancelAnimation(grow)
+      cancelAnimation(pulse)
     }
-  }, [isIndeterminate, animValue])
+  }, [isIndeterminate, reducedMotion, durationMs, grow, pulse])
 
-  const indicatorAnimStyle = useAnimatedStyle(() => {
-    const widthPercent = interpolate(animValue.value, [0, 0.3, 0.5, 1], [5, 60, 90, 100])
-    return { width: `${widthPercent}%` }
-  })
+  const { indicator, pulseLow, pulseHigh, pulseOpacity } = colors
+  const indicatorAnimStyle = useAnimatedStyle(() => ({
+    width: `${grow.value * 100}%`,
+    backgroundColor: interpolateColor(pulse.value, [0, 1, 2], [indicator, pulseLow, pulseHigh]),
+    opacity: interpolate(pulse.value, [0, 1, 2], [1, pulseOpacity ?? 1, 1]),
+  }))
 
   // ─── Styles ─────────────────────────────────────────────────────────────
   const trackStyle = useMemo<ViewStyle>(() => ({
@@ -110,7 +150,7 @@ export function Progress({
   // Radix .rt-ProgressIndicator has no radius: the root clips it (overflow: hidden).
   const indicatorBaseStyle: ViewStyle = {
     height: '100%',
-    backgroundColor: colors.indicator,
+    backgroundColor: indicator,
   }
 
   return (

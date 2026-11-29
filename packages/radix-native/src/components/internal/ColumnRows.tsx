@@ -1,6 +1,7 @@
 import React from 'react'
 import { View } from 'react-native'
 import type { ViewStyle } from 'react-native'
+import { siblingKey } from './siblings'
 
 interface ColumnRowsProps {
   columns: number
@@ -44,7 +45,7 @@ export function ColumnRows({ columns, columnGap, rowGap, alignItems, cellAlignIt
         >
           {row.map((child, colIdx) => (
             <View
-              key={React.isValidElement(child) && child.key != null ? child.key : `cell-${colIdx}`}
+              key={siblingKey(child, colIdx)}
               style={{ flex: 1, minWidth: 0, alignItems: cellAlignItems }}
             >
               {child}
@@ -75,7 +76,7 @@ export function AutoFitRows({ minItemWidth, gap, children }: AutoFitRowsProps) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
       {React.Children.toArray(children).map((child, idx) => (
         <View
-          key={React.isValidElement(child) && child.key != null ? child.key : `cell-${idx}`}
+          key={siblingKey(child, idx)}
           style={{ flexGrow: 1, flexShrink: 1, flexBasis: minItemWidth, minWidth: 0 }}
         >
           {child}

@@ -1,6 +1,7 @@
 import React from 'react'
 import { View } from 'react-native'
 import { useIsInsideAccessibleControl } from '../internal/accessibleControl'
+import { tint } from '../internal/tint'
 
 export interface AccessibleIconProps {
   /** The text screen readers announce in place of the icon. */
@@ -24,8 +25,7 @@ export interface AccessibleIconProps {
  */
 export function AccessibleIcon({ label, children, color }: AccessibleIconProps) {
   const insideControl = useIsInsideAccessibleControl()
-  const only = React.Children.only(children) as React.ReactElement<{ color?: string }>
-  const icon = color !== undefined && only.props.color === undefined ? React.cloneElement(only, { color }) : only
+  const icon = tint(React.Children.only(children), color)
 
   return (
     <View

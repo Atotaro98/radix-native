@@ -1,7 +1,7 @@
 import React from 'react'
 import { View, Text as RNText } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
-import { shadowStyle } from '../../utils/shadow'
+import { paintSurface } from '../internal/surface'
 import { useVariantColors } from '../../hooks/useVariantColors'
 import { useMargins } from '../../hooks/useMargins'
 import { useTextStyle } from '../../hooks/useTextStyle'
@@ -19,7 +19,7 @@ export interface KbdProps extends NativeViewProps, MarginProps {
    * Text size token (1–9).
    *
    * Radix: with a size, the Kbd font is `font-size-N × 0.8`; without one it is
-   * `0.75em` of the surrounding text (inside a Text), or of size 2 standalone.
+   * `0.75em` of the surrounding text (inside a Text), or of body text (size 3) standalone.
    */
   size?: FontSizeToken
   /** Visual variant. Default: `'classic'`. */
@@ -36,7 +36,7 @@ export interface KbdProps extends NativeViewProps, MarginProps {
  * Keyboard key indicator — styled to look like a physical key.
  *
  * Follows the Radix Themes Kbd API:
- * - `size` 1-9 (default 2)
+ * - `size` 1-9 (default: 0.75em of the text around)
  * - `variant` 'classic' (raised key with shadow) | 'soft' (flat tinted bg)
  * - Margin props: m, mx, my, mt, mr, mb, ml
  *
@@ -61,7 +61,8 @@ export function Kbd({
   const text = useTextStyle({
     inline: true,
     size,
-    defaultSize: 2,
+    // Standalone it is 0.75em of the body size, `.radix-themes { font-size: var(--default-font-size) }`
+    defaultSize: 3,
     sizeAdjust: size !== undefined ? 0.8 : 0.75,
     weight: 'regular',
     lineHeight: 'none',
@@ -93,20 +94,11 @@ export function Kbd({
     minWidth: minW,
     paddingHorizontal: ph,
     paddingBottom: pb,
-    borderRadius: borderR,
-    backgroundColor: colors.bg,
-    // Classic uses border to approximate box-shadow outline + bottom shadow
-    ...(isClassic
-      ? {
-          borderWidth: 1,
-          borderColor: colors.ring,
-          borderBottomWidth: 2,
-          borderBottomColor: colors.bottomEdge,
-        }
-      : {}),
+    // Fill, the 1px edge and the outer drop shadow of --kbd-box-shadow
+    ...paintSurface(colors, borderR).style,
+    // Classic: the bottom edge is darker and 2px, standing in for the bottom shadow
+    ...(isClassic ? { borderBottomWidth: 2, borderBottomColor: colors.bottomEdge } : {}),
     transform: [{ translateY }],
-    // the outer drop shadow of --kbd-box-shadow
-    ...shadowStyle(colors.shadow),
     ...margins,
   }
 

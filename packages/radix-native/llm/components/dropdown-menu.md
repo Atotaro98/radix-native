@@ -12,11 +12,11 @@ import { DropdownMenu } from 'radix-native'
 
 - **Root**: `open`, `defaultOpen`, `onOpenChange`.
 - **Trigger**: one element; its `onPress` toggles the menu.
-- **Content**: `size` (`1 | 2`, default 2), `variant` (`'solid' | 'soft'`), `color`, `highContrast`, placement (`side` bottom, `sideOffset` 4, `align` start, `collisionPadding` 10…).
-- **Item**: `color`, `shortcut`, `disabled`, `onSelect(event)` — the whole menu closes unless `event.preventDefault()`.
+- **Content**: `size` (`1 | 2`, default 2), `variant` (`'solid' | 'soft'`), `color` (re-points the accent of the highlight; item text stays gray-12), `highContrast`, placement (`side` bottom, `sideOffset` 4, `align` start, `collisionPadding` 10…).
+- **Item**: `color` (its text becomes accent-a11 and it keeps accent-9 when highlighted under high contrast), `shortcut`, `disabled`, `onSelect(event)` — the whole menu closes unless `event.preventDefault()`.
 - **CheckboxItem**: `checked` (`boolean | 'indeterminate'`), `onCheckedChange`; closes like an item.
 - **RadioGroup** (`value`, `onValueChange`) / **RadioItem** (`value`).
-- **Label**, **Group**, **Separator**.
+- **Label**, **Group**, **Separator**. A Label directly after an item gets space-2 above it.
 - **Sub** / **SubTrigger** / **SubContent**: a press on the SubTrigger opens the sub-menu to its right (it inherits size, variant, color, high contrast); the parent stays open.
 
 ## Examples

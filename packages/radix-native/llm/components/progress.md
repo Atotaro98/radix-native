@@ -17,6 +17,7 @@ import { Progress } from 'radix-native'
 | radius | `RadiusToken` | theme radius | Override border radius |
 | value | `number` | — | Current value (0–max). Omit for indeterminate |
 | max | `number` | `100` | Maximum value |
+| duration | `` `${number}s` \| `${number}ms` `` | `'5s'` | Indeterminate: time the indicator takes to grow |
 
 ## Size reference
 | Size | Height |
@@ -37,5 +38,5 @@ import { Progress } from 'radix-native'
 ```
 
 ## Known RN limitations
-- Radix indeterminate has a complex 3-phase animation (grow, fade, pulse + shine). We use a simplified grow loop.
+- Indeterminate follows Radix (grow once, then color pulse; high contrast pulses opacity); no shine. Under Reduce Motion it is full and static.
 - No shine gradient overlay (requires LinearGradient which is an external dep).

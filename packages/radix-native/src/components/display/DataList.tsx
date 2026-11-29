@@ -7,6 +7,7 @@ import { useTextStyle } from '../../hooks/useTextStyle'
 import { useVariantColors } from '../../hooks/useVariantColors'
 import { naturalWidthStyle, useWidest, useWidestCell, type WidestCells } from '../../hooks/useWidest'
 import { renderInlineText } from '../internal/inlineText'
+import { createSiblings } from '../internal/siblings'
 import type { AccentColor } from '../../tokens/colors/types'
 import type { MarginProps } from '../../types/marginProps'
 import type { NativeViewProps } from '../../types/nativeProps'
@@ -67,7 +68,7 @@ const VALUE_TRIM: Record<DataListItemAlign, [number, number, number, number]> = 
 interface RootContextValue {
   orientation: DataListOrientation
   gap: number
-  /** Font size of the list's Text size (Radix sets it on the `dl`). */
+  /** The list's Text size (Radix sets it on the `dl`): its em. */
   fontSize: number
   textStyle: StyleProp<TextStyle>
   textProps: object
@@ -79,9 +80,8 @@ interface RootContextValue {
 }
 
 const RootContext = createContext<RootContextValue | null>(null)
-const ItemContext = createContext<{ align: DataListItemAlign; first: boolean; last: boolean }>({
-  align: 'baseline', first: false, last: false,
-})
+const AlignContext = createContext<DataListItemAlign>('baseline')
+const Items = createSiblings('DataList.Root')
 
 function useRoot(part: string): RootContextValue {
   const ctx = useContext(RootContext)
@@ -109,45 +109,33 @@ function DataListRoot({
   // Subgrid stand-in: every label reports its natural width; all take the widest
   const labels = useWidest()
 
-  // text-box-trim stand-in (.rt-DataListRoot:where(.rt-r-trim-*)): 0.42em / 0.36em − line-height / 2
-  const lineHeight = typeof text.style.lineHeight === 'number' ? text.style.lineHeight : text.contextFontSize
-  const trimStart = trim === 'start' || trim === 'both' ? 0.42 * text.contextFontSize - lineHeight / 2 : 0
-  const trimEnd = trim === 'end' || trim === 'both' ? 0.36 * text.contextFontSize - lineHeight / 2 : 0
+  // .rt-DataListRoot:where(.rt-r-trim-*): the list trims its own edges by its text's leading
+  const trimStart = trim === 'start' || trim === 'both' ? text.trim.start : 0
+  const trimEnd = trim === 'end' || trim === 'both' ? text.trim.end : 0
 
   const ctx = useMemo<RootContextValue>(() => ({
     orientation, gap, fontSize: text.contextFontSize, textStyle: text.style, textProps: text.textProps,
     provide: text.provide, labels, trimStart, trimEnd,
   }), [orientation, gap, text, labels, trimStart, trimEnd])
 
-  const items = React.Children.toArray(children)
   // Hidden until every label is measured, so the first frame never shows unaligned columns
   const hidden = orientation === 'horizontal' && !labels.ready
 
   return (
     <View style={[{ rowGap: gap, opacity: hidden ? 0 : undefined }, margins, style]} {...rest}>
       <RootContext.Provider value={ctx}>
-        {items.map((item, i) => (
-          <ItemPosition key={React.isValidElement(item) && item.key != null ? item.key : i} first={i === 0} last={i === items.length - 1}>
-            {item}
-          </ItemPosition>
-        ))}
+        <Items.Each>{children}</Items.Each>
       </RootContext.Provider>
     </View>
   )
 }
 DataListRoot.displayName = 'DataList.Root'
 
-function ItemPosition({ first, last, children }: { first: boolean; last: boolean; children: React.ReactNode }) {
-  const value = useMemo(() => ({ align: 'baseline' as DataListItemAlign, first, last }), [first, last])
-  return <ItemContext.Provider value={value}>{children}</ItemContext.Provider>
-}
-
 function DataListItem({ align, style, children, ...rest }: DataListItemProps) {
   const root = useRoot('Item')
-  const pos = useContext(ItemContext)
+  const pos = Items.usePosition()
   const metrics = useMetrics()
   const horizontal = root.orientation === 'horizontal'
-  const itemCtx = useMemo(() => ({ align: align ?? 'baseline', first: pos.first, last: pos.last }), [align, pos.first, pos.last])
 
   const itemStyle: ViewStyle = {
     ...(horizontal
@@ -160,7 +148,7 @@ function DataListItem({ align, style, children, ...rest }: DataListItemProps) {
 
   return (
     <View style={[itemStyle, style]} {...rest}>
-      <ItemContext.Provider value={itemCtx}>{children}</ItemContext.Provider>
+      <AlignContext.Provider value={align ?? 'baseline'}>{children}</AlignContext.Provider>
     </View>
   )
 }
@@ -200,18 +188,21 @@ DataListLabel.displayName = 'DataList.Label'
 
 function DataListValue({ style, children, ...rest }: DataListValueProps) {
   const root = useRoot('Value')
-  const { align, first, last } = useContext(ItemContext)
+  const align = useContext(AlignContext)
+  const { first, last } = Items.usePosition()
   const body = useVariantColors('body', {})
   const horizontal = root.orientation === 'horizontal'
   const [start, end, firstStart, lastEnd] = VALUE_TRIM[align]
+  // Not rounded: Radix's -0.25em is 3.5px at size 2. (`|| 0`: no -0 in a style)
+  const em = (k: number) => k * root.fontSize || 0
   const valueStyle: ViewStyle = {
     flexDirection: 'row',
     alignItems: horizontal ? undefined : 'flex-start',
     flex: horizontal ? 1 : undefined,
     minWidth: 0,
     // Tall content (Badge, IconButton) may poke 0.25em out of the row without growing it
-    marginTop: horizontal ? (first ? firstStart : start) * root.fontSize : 0,
-    marginBottom: horizontal ? (last ? lastEnd : end) * root.fontSize : 0,
+    marginTop: horizontal ? em(first ? firstStart : start) : 0,
+    marginBottom: horizontal ? em(last ? lastEnd : end) : 0,
   }
   return (
     <View style={[valueStyle, style]} {...rest}>

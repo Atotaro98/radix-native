@@ -17,6 +17,7 @@ import { useControl } from './control'
 import { isDev } from '../../utils/env'
 import { useSkeletonRadius } from '../feedback/SkeletonContext'
 import type { ButtonVariant } from '../../utils/variantPalette'
+import { lineHeight as LINE_HEIGHT } from '../../tokens/typography'
 
 export type BaseButtonSize = 1 | 2 | 3 | 4
 export type BaseButtonVariant = ButtonVariant
@@ -43,7 +44,7 @@ export interface BaseButtonProps extends NativePressableProps, MarginProps {
 }
 
 interface InternalProps extends BaseButtonProps {
-  /** IconButton: a square of the button's height instead of a padded row. */
+  /** IconButton: a square of the button's height instead of a padded row (ghost: the icon and its padding). */
   iconOnly?: boolean
 }
 
@@ -58,6 +59,28 @@ const SIZE_GAP: Record<BaseButtonSize, number> = { 1: 4, 2: 8, 3: 12, 4: 12 }
 const SIZE_RADIUS_LEVEL: Record<BaseButtonSize, RadiusLevel> = { 1: 1, 2: 2, 3: 3, 4: 4 }
 /** Radix: 1→1, 2→2, 3→2, 4→3. */
 const SIZE_SPINNER: Record<BaseButtonSize, SpinnerSize> = { 1: 1, 2: 2, 3: 2, 4: 3 }
+/**
+ * .rt-Button:where(.rt-variant-ghost): no height, --button-ghost-padding-x space-2/2/3/4,
+ * -padding-y space-1 / space-1 / space-1 × 1.5 / space-2, gap space-1/1/2/2.
+ */
+const GHOST_BUTTON: Record<BaseButtonSize, { paddingX: number; paddingY: number; gap: number }> = {
+  1: { paddingX: 8, paddingY: 4, gap: 4 },
+  2: { paddingX: 8, paddingY: 4, gap: 4 },
+  3: { paddingX: 12, paddingY: 6, gap: 8 },
+  4: { paddingX: 16, paddingY: 8, gap: 8 },
+}
+/** --icon-button-ghost-padding: space-1, space-1 × 1.5, space-2, space-3. */
+const GHOST_ICON_PADDING: Record<BaseButtonSize, number> = { 1: 4, 2: 6, 3: 8, 4: 12 }
+/** The icon a ghost IconButton's touch target is worked out for (its real size is the icon's own). */
+const GHOST_ICON_SIZE = 16
+/** .rt-Button:where(:not(.rt-variant-ghost)) svg { opacity: 0.9 } */
+const ICON_OPACITY = 0.9
+
+/** `--margin-*-override: calc(var(--margin-*) - var(--button-ghost-padding-*))`. `auto` stays `auto`. */
+function pullBy(margin: ViewStyle['marginTop'], by: number): ViewStyle['marginTop'] {
+  if (margin === 'auto') return margin
+  return (typeof margin === 'number' ? margin : 0) - by
+}
 
 const FILL: ViewStyle = { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' }
 
@@ -86,8 +109,14 @@ export function BaseButton({
 
   const isDisabled = disabled || loading
   const metrics = useMetrics({ radius: radiusProp })
+  const isGhost = variant === 'ghost'
   const height = metrics.px(SIZE_HEIGHT[size])
-  const gap = metrics.px(SIZE_GAP[size])
+  const gap = metrics.px(isGhost ? GHOST_BUTTON[size].gap : SIZE_GAP[size])
+  // Ghost: `height: fit-content` around the padding; one line of the label, or the icon
+  const ghostPaddingX = metrics.px(iconOnly ? GHOST_ICON_PADDING[size] : GHOST_BUTTON[size].paddingX)
+  const ghostPaddingY = metrics.px(iconOnly ? GHOST_ICON_PADDING[size] : GHOST_BUTTON[size].paddingY)
+  const ghostHeight = ghostPaddingY * 2 + metrics.px(iconOnly ? GHOST_ICON_SIZE : LINE_HEIGHT[size])
+  const boxHeight = isGhost ? ghostHeight : height
   const borderRadius = metrics.radius(SIZE_RADIUS_LEVEL[size], 'pill')
   useSkeletonRadius(borderRadius)
 
@@ -101,7 +130,7 @@ export function BaseButton({
     onPress,
     disabled: isDisabled,
     state: { busy: loading },
-    touchTarget: { width: iconOnly ? height : MIN_TOUCH_TARGET, height },
+    touchTarget: { width: iconOnly ? boxHeight : MIN_TOUCH_TARGET, height: boxHeight },
     focusRing: { color, borderRadius },
     forceName: loading,
   })
@@ -109,19 +138,33 @@ export function BaseButton({
 
   const colors = useVariantColors('button', { variant, color, highContrast, disabled: isDisabled, pressed })
 
-  const containerStyle = useMemo<ViewStyle>(() => ({
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    ...(iconOnly
-      ? { width: height, height }
-      : { minHeight: height, paddingHorizontal: metrics.px(SIZE_PADDING_X[size]), gap }),
-    ...margins,
-  }), [iconOnly, height, size, metrics, gap, margins])
-
   // The recipe already picked the pressed background, opacity and lift
   const surface = paintSurface(colors, borderRadius)
+  // Radix draws the border as an inset box-shadow: it takes its 1px from the padding
+  const paddingX = metrics.px(SIZE_PADDING_X[size]) - surface.borderWidth
+
+  const containerStyle = useMemo<ViewStyle>(() => {
+    const row: ViewStyle = { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }
+    if (isGhost) {
+      return {
+        ...row,
+        // A Button is at least one line of its label tall; an IconButton takes its icon's size
+        ...(iconOnly ? null : { minHeight: ghostHeight, gap }),
+        paddingHorizontal: ghostPaddingX,
+        paddingVertical: ghostPaddingY,
+        // The negative margins pull the button out by its padding, so its content lines up with its neighbours'
+        marginTop: pullBy(margins.marginTop, ghostPaddingY),
+        marginRight: pullBy(margins.marginRight, ghostPaddingX),
+        marginBottom: pullBy(margins.marginBottom, ghostPaddingY),
+        marginLeft: pullBy(margins.marginLeft, ghostPaddingX),
+      }
+    }
+    return {
+      ...row,
+      ...(iconOnly ? { width: height, height } : { minHeight: height, paddingHorizontal: paddingX, gap }),
+      ...margins,
+    }
+  }, [isGhost, iconOnly, height, ghostHeight, ghostPaddingX, ghostPaddingY, paddingX, gap, margins])
 
   const unlabeled = iconOnly && !control.pressableProps.accessibilityLabel && control.name === ''
   React.useEffect(() => {
@@ -134,8 +177,9 @@ export function BaseButton({
   const label = (
     <ControlLabel
       size={size}
-      weight={variant === 'ghost' ? 'regular' : 'medium'}
+      weight={isGhost ? 'regular' : 'medium'}
       color={colors.text}
+      iconOpacity={isGhost || iconOnly ? undefined : ICON_OPACITY}
       maxFontSizeMultiplier={maxFontSizeMultiplier}
     >
       {children}

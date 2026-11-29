@@ -7,6 +7,8 @@ import { useMetrics } from '../../hooks/useMetrics'
 import { useTextStyle } from '../../hooks/useTextStyle'
 import { useVariantColors } from '../../hooks/useVariantColors'
 import { renderInlineText } from '../internal/inlineText'
+import { createSiblings } from '../internal/siblings'
+import { paintSurface } from '../internal/surface'
 import { useInsetContext } from '../layout/InsetContext'
 import { resolveTableWidths, type TableCellSize, type TableLength } from '../../utils/tableLayout'
 import type { SpaceToken } from '../../tokens/spacing'
@@ -84,8 +86,12 @@ interface TableContextValue {
 type CellMeta = Omit<TableCellSize, 'natural'>
 
 const TableContext = createContext<TableContextValue | null>(null)
-const SectionContext = createContext<{ header: boolean; first: boolean }>({ header: false, first: false })
-const RowContext = createContext<{ first: boolean; last: boolean; col: number; cols?: number }>({ first: false, last: false, col: 0 })
+/** Whether the rows are a header's. */
+const HeaderContext = createContext(false)
+// The table's three lists of siblings: a cell reads its column, its row's place and its section's
+const Sections = createSiblings('Table.Root')
+const Rows = createSiblings('Table.Section')
+const Cells = createSiblings('Table.Row')
 
 function useTable(part: string): TableContextValue {
   const ctx = useContext(TableContext)
@@ -113,16 +119,18 @@ function TableRoot({
   const margins = useMargins({ m, mx, my, mt, mr, mb, ml })
   const metrics = useMetrics()
   const colors = useVariantColors('table', { variant })
-  const surface = variant === 'surface'
   const borderRadius = metrics.radius(SIZES[size].radius)
+  // surface: the root's fill and border; ghost: the recipe has none, so nothing is drawn
+  const surface = paintSurface(colors, borderRadius)
+  const { borderWidth } = surface
 
   const measured = useMeasuredCells<CellMeta>()
   const [available, setAvailable] = useState(0)
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
-    // The surface border is drawn inside the root
-    setAvailable(e.nativeEvent.layout.width - (surface ? 2 : 0))
-  }, [surface])
+    // The border is drawn inside the root
+    setAvailable(e.nativeEvent.layout.width - borderWidth * 2)
+  }, [borderWidth])
 
   const widths = useMemo(() => resolveTableWidths(measured.cells, available, layout), [measured.cells, available, layout])
   const { register, update, report } = measured
@@ -134,14 +142,14 @@ function TableRoot({
     widths, cells,
   }), [size, variant, layout, colors.text, colors.divider, colors.headerBg, widths, cells])
 
-  const sections = React.Children.toArray(children)
   const tableWidth = widths ? widths.reduce((a, b) => a + b, 0) : undefined
 
   return (
     <View
       onLayout={onLayout}
       style={[
-        surface && { borderWidth: 1, borderColor: colors.border, borderRadius, backgroundColor: colors.bg, overflow: 'hidden' },
+        // Its rows are clipped to the rounded border
+        surface.style, borderWidth ? { overflow: 'hidden' } : null,
         { opacity: widths ? undefined : 0 },
         margins,
         style,
@@ -151,11 +159,7 @@ function TableRoot({
       <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEnabled={!!tableWidth && tableWidth > available}>
         <View style={{ width: tableWidth }}>
           <TableContext.Provider value={ctx}>
-            {sections.map((section, i) => (
-              <SectionPosition key={React.isValidElement(section) && section.key != null ? section.key : i} first={i === 0}>
-                {section}
-              </SectionPosition>
-            ))}
+            <Sections.Each>{children}</Sections.Each>
           </TableContext.Provider>
         </View>
       </ScrollView>
@@ -164,28 +168,16 @@ function TableRoot({
 }
 TableRoot.displayName = 'Table.Root'
 
-/** Which section is first (its first row drives fixed layout). */
-const SectionFirst = createContext(false)
-function SectionPosition({ first, children }: { first: boolean; children: React.ReactNode }) {
-  return <SectionFirst.Provider value={first}>{children}</SectionFirst.Provider>
-}
-
 // ─── Sections ─────────────────────────────────────────────────────────────────
 
 function makeSection(header: boolean, name: string) {
   function Section({ style, children, ...rest }: TableSectionProps) {
     useTable(name)
-    const first = useContext(SectionFirst)
-    const rows = React.Children.toArray(children)
     return (
       <View style={style} {...rest}>
-        {rows.map((row, i) => (
-          <SectionContext.Provider key={React.isValidElement(row) && row.key != null ? row.key : i} value={{ header, first: first && i === 0 }}>
-            <RowContext.Provider value={{ first: first && i === 0, last: !header && i === rows.length - 1, col: 0 }}>
-              {row}
-            </RowContext.Provider>
-          </SectionContext.Provider>
-        ))}
+        <HeaderContext.Provider value={header}>
+          <Rows.Each>{children}</Rows.Each>
+        </HeaderContext.Provider>
       </View>
     )
   }
@@ -200,27 +192,28 @@ const TableBody = makeSection(false, 'Body')
 
 function TableRow({ align = 'start', style, children, ...rest }: TableRowProps) {
   const table = useTable('Row')
-  const section = useContext(SectionContext)
-  const position = useContext(RowContext)
-  const cells = React.Children.toArray(children)
+  const header = useContext(HeaderContext)
+  const position = Rows.usePosition()
   // surface: the last body row has no divider
-  const divider = !(table.variant === 'surface' && position.last)
+  const divider = !(table.variant === 'surface' && !header && position.last)
   return (
     <View
       style={[{
         flexDirection: 'row',
         alignItems: ALIGN[align],
-        borderBottomWidth: divider ? 1 : 0,
-        borderBottomColor: table.colors.divider,
-        backgroundColor: section.header ? table.colors.headerBg : undefined,
+        backgroundColor: header ? table.colors.headerBg : undefined,
       }, style]}
       {...rest}
     >
-      {cells.map((cell, col) => (
-        <RowContext.Provider key={React.isValidElement(cell) && cell.key != null ? cell.key : col} value={{ ...position, col, cols: cells.length }}>
-          {cell}
-        </RowContext.Provider>
-      ))}
+      {/* --table-row-box-shadow: inset 0 -1px, drawn inside the cells' height (no layout border) */}
+      {divider ? (
+        <View
+          pointerEvents="none"
+          testID={rest.testID ? `${rest.testID}-divider` : undefined}
+          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 1, backgroundColor: table.colors.divider }}
+        />
+      ) : null}
+      <Cells.Each>{children}</Cells.Each>
     </View>
   )
 }
@@ -235,7 +228,12 @@ function makeCell(kind: 'cell' | 'column' | 'row', name: string) {
     style, children, ...rest
   }: TableCellProps) {
     const table = useTable(name)
-    const { col, first, cols } = useContext(RowContext)
+    const cell = Cells.usePosition()
+    const col = cell.index
+    // The first row of the first section drives a fixed layout
+    const section = Sections.usePosition()
+    const row = Rows.usePosition()
+    const first = section.first && row.first
     const inset = useInsetContext()
     const metrics = useMetrics()
     const cfg = SIZES[table.size]
@@ -250,7 +248,7 @@ function makeCell(kind: 'cell' | 'column' | 'row', name: string) {
       paddingBottom: sp(pb ?? py ?? p) ?? metrics.space(cfg.paddingY),
       // .rt-Inset :where(.rt-TableCell:first-child / :last-child): the container's inset padding
       paddingLeft: sp(pl ?? px ?? p) ?? (inset.insideInset && col === 0 ? inset.padding.left : metrics.space(cfg.paddingX)),
-      paddingRight: sp(pr ?? px ?? p) ?? (inset.insideInset && cols !== undefined && col === cols - 1 ? inset.padding.right : metrics.space(cfg.paddingX)),
+      paddingRight: sp(pr ?? px ?? p) ?? (inset.insideInset && cell.last ? inset.padding.right : metrics.space(cfg.paddingX)),
     }
 
     return (

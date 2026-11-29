@@ -8,7 +8,7 @@ import type { FontSizeToken } from '../../tokens/typography'
 import type { AccentColor } from '../../tokens/colors/types'
 import type { MarginProps } from '../../types/marginProps'
 import type { NativeTextProps } from '../../types/nativeProps'
-import type { TextWeight, TextAlign, TextWrap } from './Text'
+import type { TextWeight, TextAlign, TextWrap, TextTrim } from './Text'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -29,6 +29,11 @@ export interface HeadingProps extends NativeTextProps, MarginProps {
    */
   wrap?: TextWrap
   /**
+   * Removes the leading (the space a line adds above its capitals and below its baseline) at the
+   * start, the end or both, so the text lines up with what is next to it. Ignored on nested text.
+   */
+  trim?: TextTrim
+  /**
    * Text color from the theme palette.
    * No color → gray-12; color → {color}-a11; color + highContrast → {color}-12.
    */
@@ -46,6 +51,7 @@ export function Heading({
   align,
   truncate,
   wrap,
+  trim,
   color,
   highContrast,
   maxFontSizeMultiplier,
@@ -62,6 +68,8 @@ export function Heading({
   // Block text: ignores any surrounding text, uses the tighter heading line heights.
   const text = useTextStyle({
     role: 'heading',
+    accentColor: color,
+    highContrast,
     size,
     weight,
     lineHeight: 'heading',
@@ -69,6 +77,7 @@ export function Heading({
     maxFontSizeMultiplier,
     truncate,
     wrap,
+    trim,
     margins,
   })
 

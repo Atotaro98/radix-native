@@ -5,6 +5,7 @@ import { TextContext, useParentText } from '../components/typography/TextContext
 import { resolveTextStyle, type ResolvedTextStyle, type TextStyleRequest } from '../utils/textStyle'
 import { isDev } from '../utils/env'
 import { RADIUS_FACTOR } from '../tokens/radius'
+import type { AccentColor } from '../tokens/colors/types'
 
 export interface UseTextStyleOptions extends TextStyleRequest {
   /**
@@ -13,6 +14,12 @@ export interface UseTextStyleOptions extends TextStyleRequest {
    * control labels) ignores any parent. Default: false.
    */
   inline?: boolean
+  /**
+   * The text's own `color` and `highContrast` props (Radix `data-accent-color`, `.rt-high-contrast`),
+   * for the text nested in it: see `useSurroundingColor`.
+   */
+  accentColor?: AccentColor
+  highContrast?: boolean
 }
 
 export interface TextStyleResult extends ResolvedTextStyle {
@@ -35,10 +42,13 @@ const warnedMissingFaces = new Set<string>()
  */
 export function useTextStyle({
   inline = false,
+  accentColor,
+  highContrast,
   role,
   size,
   defaultSize,
   sizeAdjust,
+  sizeAdjustScale,
   letterSpacingEm,
   weight,
   lineHeight,
@@ -48,6 +58,7 @@ export function useTextStyle({
   maxFontSizeMultiplier,
   truncate,
   wrap,
+  trim,
   margins,
 }: UseTextStyleOptions): TextStyleResult {
   const { scaling, fonts, radius: radiusToken, maxFontSizeMultiplier: globalMax } = useThemeContext()
@@ -58,16 +69,17 @@ export function useTextStyle({
   const parent = inline ? contextParent : null
   const parentFontSize = parent?.fontSize
   const parentRole = parent?.role
+  const parentLetterSpacingEm = parent?.letterSpacingEm
 
   const resolved = useMemo(
     () =>
       resolveTextStyle(
         { scaling, fonts, maxFontSizeMultiplier: globalMax, radiusFactor },
-        { role, size, defaultSize, sizeAdjust, letterSpacingEm, weight, lineHeight, color, standaloneColor, compact, maxFontSizeMultiplier, truncate, wrap, margins },
-        parentFontSize === undefined ? null : { fontSize: parentFontSize, role: parentRole },
+        { role, size, defaultSize, sizeAdjust, sizeAdjustScale, letterSpacingEm, weight, lineHeight, color, standaloneColor, compact, maxFontSizeMultiplier, truncate, wrap, trim, margins },
+        parentFontSize === undefined ? null : { fontSize: parentFontSize, role: parentRole, letterSpacingEm: parentLetterSpacingEm },
       ),
-    [scaling, fonts, globalMax, radiusFactor, role, size, defaultSize, sizeAdjust, letterSpacingEm, weight, lineHeight, color, standaloneColor, compact,
-      maxFontSizeMultiplier, truncate, wrap, margins, parentFontSize, parentRole],
+    [scaling, fonts, globalMax, radiusFactor, role, size, defaultSize, sizeAdjust, sizeAdjustScale, letterSpacingEm, weight, lineHeight, color, standaloneColor, compact,
+      maxFontSizeMultiplier, truncate, wrap, trim, margins, parentFontSize, parentRole, parentLetterSpacingEm],
   )
 
   const { missingFace } = resolved
@@ -84,9 +96,17 @@ export function useTextStyle({
     )
   }, [missingFace, roleName])
 
+  const surroundingColor = accentColor ?? parent?.color
+  const plainColor = (accentColor !== undefined && !highContrast) || parent?.plainColor === true
   const contextValue = useMemo(
-    () => ({ fontSize: resolved.contextFontSize, role: roleName }),
-    [resolved.contextFontSize, roleName],
+    () => ({
+      fontSize: resolved.contextFontSize,
+      role: roleName,
+      letterSpacingEm: resolved.contextLetterSpacingEm,
+      color: surroundingColor,
+      plainColor,
+    }),
+    [resolved.contextFontSize, resolved.contextLetterSpacingEm, roleName, surroundingColor, plainColor],
   )
   const provide = useCallback(
     (children: ReactNode) => createElement(TextContext.Provider, { value: contextValue }, children),

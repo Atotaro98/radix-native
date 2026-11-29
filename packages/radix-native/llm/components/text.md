@@ -16,7 +16,7 @@ import { Text } from 'radix-native'
 | weight | `'light' \| 'regular' \| 'medium' \| 'bold'` | `'regular'` | Font weight |
 | align | `'left' \| 'center' \| 'right'` | — | Text alignment |
 | wrap | `'wrap' \| 'nowrap' \| 'pretty' \| 'balance'` | — | Wrap behavior (pretty/balance map to wrap in RN) |
-| trim | `'normal' \| 'start' \| 'end' \| 'both'` | — | Leading/trailing trim |
+| trim | `'normal' \| 'start' \| 'end' \| 'both'` | — | Removes the leading above the first line (`start`), below the last (`end`) or both. Ignored on nested text |
 | truncate | `boolean` | — | Truncate with ellipsis (single line) |
 | color | `AccentColor` | — | Override text color |
 | highContrast | `boolean` | — | Use step 12 instead of 11 for colored text |

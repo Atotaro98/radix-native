@@ -14,7 +14,8 @@ import { Flex } from 'radix-native'
 |------|------|---------|-------------|
 | direction | `'row' \| 'column' \| 'row-reverse' \| 'column-reverse'` | `'column'` | Flex direction |
 | align | `'start' \| 'center' \| 'end' \| 'stretch' \| 'baseline'` | — | Cross-axis alignment |
-| justify | `'start' \| 'center' \| 'end' \| 'between' \| 'around' \| 'evenly'` | — | Main-axis justification |
+| justify | `'start' \| 'center' \| 'end' \| 'between'` | — | Main-axis justification |
+| display | `'none' \| 'flex'` | `'flex'` | `'none'` hides it |
 | wrap | `'nowrap' \| 'wrap' \| 'wrap-reverse'` | — | Wrap behavior |
 | gap | `SpaceToken` | — | Gap between children |
 | p, px, py | `SpaceToken` | — | Padding tokens |

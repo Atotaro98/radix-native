@@ -44,12 +44,14 @@ export interface AnchoredContentProps extends AnchoredPlacementProps {
 
 // animations.css: popper content opens in 160ms, closes in 100ms
 const POPPER_TIMING: PresenceTiming = { open: 160, close: 100 }
+// Select's item-aligned content is not a .rt-PopperContent: no animation
+const NO_TIMING: PresenceTiming = { open: 0, close: 0 }
 
 /**
  * Internal: an Anchored overlay's content in the nearest portal host, placed
  * next to its anchor (utils/anchoredPlacement, via useAnchoredPlacement), hidden until
  * measured, animated toward the anchor (slide 4px + scale 0.97 + fade; none
- * under Reduce Motion), and registered as a layer so an outside touch or the
+ * under Reduce Motion or for an item-aligned strategy), and registered as a layer so an outside touch or the
  * Android back button dismisses it.
  */
 export function AnchoredContent(props: AnchoredContentProps) {
@@ -96,17 +98,17 @@ function Placed({
 
   // Animation toward the placed side, once placed
   const isPlaced = placement !== null
-  const progress = useEnterExit({ open, ready: isPlaced, timing, onExited })
+  const animates = strategy?.kind !== 'item-aligned'
+  const progress = useEnterExit({ open, ready: isPlaced, timing: animates ? timing : NO_TIMING, onExited })
 
   const placedSide = placement?.side ?? side
-  // item-aligned content is not a .rt-PopperContent: it only fades
-  const slides = strategy?.kind !== 'item-aligned'
   const animated = useAnimatedStyle(() => {
+    // Shown or hidden at once
+    if (!animates) return { opacity: progress.value }
     const t = 1 - progress.value
     // rt-slide-from-{side}: 4px toward the anchor, scale 0.97
-    const dx = !slides ? 0 : placedSide === 'left' ? 4 * t : placedSide === 'right' ? -4 * t : 0
-    const dy = !slides ? 0 : placedSide === 'top' ? 4 * t : placedSide === 'bottom' ? -4 * t : 0
-    if (!slides) return { opacity: progress.value }
+    const dx = placedSide === 'left' ? 4 * t : placedSide === 'right' ? -4 * t : 0
+    const dy = placedSide === 'top' ? 4 * t : placedSide === 'bottom' ? -4 * t : 0
     return { opacity: progress.value, transform: [{ translateX: dx }, { translateY: dy }, { scale: 1 - 0.03 * t }] }
   })
 

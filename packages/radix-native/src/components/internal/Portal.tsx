@@ -1,16 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BackHandler, StyleSheet, View } from 'react-native'
 import type { GestureResponderEvent } from 'react-native'
+import { createLayerStack, type Layer } from '../../utils/overlayLayers'
 import { useBridgedContexts } from './portalContext'
 
-/** An open Anchored overlay, for outside-touch and back-button dismissal (Radix DismissableLayer). */
-export interface Layer {
-  /** Modal layers have their own backdrop; outside touches never reach layers below them. */
-  modal: boolean
-  /** Whether a window point is inside the layer (its content) or its anchor (the trigger toggles itself). */
-  contains: (x: number, y: number) => boolean
-  dismiss: () => void
-}
+export type { Layer }
 
 interface PortalHostValue {
   mount: (key: number, node: React.ReactNode) => void
@@ -33,15 +27,15 @@ export interface PortalHostHandle {
  * its own inside its native window, so an Anchored overlay opened from a
  * Dialog draws above that Dialog.
  *
- * It also keeps the open layers: a touch anywhere is seen in the capture phase
- * (and let through) to dismiss non-modal layers it lands outside of, like
- * Radix's pointer-down-outside; the root host gives the Android back button
- * (Radix: Escape) to the top layer.
+ * It also keeps the open layers (`utils/overlayLayers` has their rules): a
+ * touch anywhere is seen in the capture phase and let through, like Radix's
+ * pointer-down-outside; the root host gives the Android back button (Radix:
+ * Escape) to the top layer.
  */
 export const PortalHost = React.forwardRef<PortalHostHandle, { children?: React.ReactNode; handlesBack?: boolean }>(
   function PortalHost({ children, handlesBack = false }, ref) {
     const [nodes, setNodes] = useState<Map<number, React.ReactNode>>(() => new Map())
-    const layers = useRef<Layer[]>([])
+    const [layers] = useState(createLayerStack)
 
     const mount = useCallback((key: number, node: React.ReactNode) => {
       setNodes((prev) => new Map(prev).set(key, node))
@@ -54,10 +48,7 @@ export const PortalHost = React.forwardRef<PortalHostHandle, { children?: React.
         return next
       })
     }, [])
-    const addLayer = useCallback((layer: Layer) => {
-      layers.current = [...layers.current, layer]
-      return () => { layers.current = layers.current.filter((l) => l !== layer) }
-    }, [])
+    const addLayer = layers.add
 
     const root = useRef<React.ComponentRef<typeof View>>(null)
     const measureOrigin = useCallback((cb: (x: number, y: number) => void) => {
@@ -65,12 +56,7 @@ export const PortalHost = React.forwardRef<PortalHostHandle, { children?: React.
       if (node && typeof node.measureInWindow === 'function') node.measureInWindow((x, y) => cb(x || 0, y || 0))
     }, [])
 
-    const dismissTop = useCallback(() => {
-      const top = layers.current[layers.current.length - 1]
-      if (!top) return false
-      top.dismiss()
-      return true
-    }, [])
+    const dismissTop = layers.dismissTop
     useImperativeHandle(ref, () => ({ dismissTop }), [dismissTop])
 
     useEffect(() => {
@@ -79,16 +65,11 @@ export const PortalHost = React.forwardRef<PortalHostHandle, { children?: React.
       return () => sub.remove()
     }, [handlesBack, dismissTop])
 
-    // Capture phase: dismiss the non-modal layers the touch lands outside of; never claim the touch
+    // Capture phase: the layers see the touch; the host never claims it
     const onCapture = useCallback((e: GestureResponderEvent) => {
-      const { pageX, pageY } = e.nativeEvent
-      for (let i = layers.current.length - 1; i >= 0; i--) {
-        const layer = layers.current[i]
-        if (layer.modal || layer.contains(pageX, pageY)) break
-        layer.dismiss()
-      }
+      layers.touch(e.nativeEvent.pageX, e.nativeEvent.pageY)
       return false
-    }, [])
+    }, [layers])
 
     const value = useMemo(() => ({ mount, unmount, addLayer, measureOrigin }), [mount, unmount, addLayer, measureOrigin])
 

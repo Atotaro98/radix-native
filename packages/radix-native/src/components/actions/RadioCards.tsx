@@ -20,4 +20,5 @@ export const RadioCards = createSelectionCards({
   rootRole: 'radiogroup',
   itemRole: 'radio',
   recipe: 'radioCard',
+  minItemWidth: 160,
 })

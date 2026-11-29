@@ -44,7 +44,7 @@ HoverCardTrigger.displayName = 'HoverCard.Trigger'
 
 /**
  * Previews content behind a link, like Radix Themes `HoverCard`: a panel below
- * the trigger (8px, aligned to the start) with a lighter shadow than Popover.
+ * the trigger (8px, aligned to the start) with a lighter shadow than Popover (--shadow-4).
  * Closes on an outside touch or the Android back button.
  */
 function HoverCardContent({
@@ -61,6 +61,7 @@ function HoverCardContent({
       anchor={ctx.anchor}
       side={side} sideOffset={sideOffset} align={align} maxWidth={maxWidth}
       {...props}
+      shadow={4}
     />
   )
 }

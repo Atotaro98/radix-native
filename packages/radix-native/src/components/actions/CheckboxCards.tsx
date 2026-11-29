@@ -21,5 +21,6 @@ export const CheckboxCards = createSelectionCards({
   rootRole: 'group',
   itemRole: 'checkbox',
   recipe: 'checkboxCard',
+  minItemWidth: 200,
   kind: CheckboxToggle,
 })

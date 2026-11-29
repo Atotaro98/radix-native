@@ -2,10 +2,11 @@ import React from 'react'
 import { Text } from 'react-native'
 import { fireEvent, screen } from '@testing-library/react-native'
 import { renderWithTheme } from './helpers/render'
-import { flat } from './helpers/queries'
+import { flat, type TestNode } from './helpers/queries'
 import { FakeAnchor, layout } from './helpers/overlay'
 import { Tooltip, clampArrow } from '../components/overlays/Tooltip'
 import { HoverCard } from '../components/overlays/HoverCard'
+import { Popover } from '../components/overlays/Popover'
 
 const RECT = [150, 300, 100, 32] as const
 
@@ -52,6 +53,28 @@ describe('HoverCard', () => {
     fireEvent(screen.getByTestId('trigger'), 'longPress')
     layout('card', 200, 100)
     expect(flat(screen.getByTestId('card'))).toMatchObject({ left: 150, top: 340 })
+  })
+
+  it('its shadow is --shadow-4, lighter than a Popover\'s --shadow-5', () => {
+    const panelShadow = (id: string) => {
+      const node = screen.getByTestId(id, { includeHiddenElements: true }) as unknown as TestNode
+      const { shadowOpacity, shadowRadius, shadowOffset } = flat(node.findAll((n) => typeof n.type === 'string' && flat(n).shadowOpacity !== undefined)[0])
+      return { shadowOpacity, shadowRadius, shadowOffset }
+    }
+    renderWithTheme(
+      <>
+        <HoverCard.Root defaultOpen>
+          <HoverCard.Trigger><FakeAnchor rect={RECT} /></HoverCard.Trigger>
+          <HoverCard.Content testID="card"><Text>Preview</Text></HoverCard.Content>
+        </HoverCard.Root>
+        <Popover.Root defaultOpen>
+          <Popover.Trigger><FakeAnchor rect={RECT} /></Popover.Trigger>
+          <Popover.Content testID="popover"><Text>Popover</Text></Popover.Content>
+        </Popover.Root>
+      </>,
+    )
+    expect(panelShadow('card')).toEqual({ shadowOpacity: 0.05, shadowRadius: 13, shadowOffset: { width: 0, height: 5 } })
+    expect(panelShadow('popover')).toEqual({ shadowOpacity: 0.12, shadowRadius: 20, shadowOffset: { width: 0, height: 8 } })
   })
 })
 

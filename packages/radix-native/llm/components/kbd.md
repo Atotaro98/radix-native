@@ -8,4 +8,4 @@ import { Kbd } from 'radix-native'
 ```
 
 Props: `size` (1-9), `variant` (`'classic' | 'soft'`), plus margin props.
-Uses the default body font (NOT monospace — unlike Code). Font-size is 0.75x of the size token.
+Uses the default body font (NOT monospace — unlike Code). Font-size is 0.8 × the size token; without `size`, 0.75 × the surrounding text (12px standalone).

@@ -2,9 +2,11 @@ import React from 'react'
 import { Text } from 'react-native'
 import { fireEvent, screen } from '@testing-library/react-native'
 import { renderWithTheme } from './helpers/render'
-import { flat } from './helpers/queries'
+import { flat, type TestNode } from './helpers/queries'
 import { layout, measureAs } from './helpers/overlay'
 import { Select } from '../components/forms/Select'
+import { Theme } from '../theme/Theme'
+import { slate } from '../tokens/colors'
 import { AccessibleIcon } from '../components/utilities/AccessibleIcon'
 
 /** Items inside a component of their own, like Radix's playground SelectItemsDemo. */
@@ -74,6 +76,38 @@ describe('Select (select.css)', () => {
     expect(flat(screen.getByTestId('trigger')).height).toBeUndefined()
   })
 
+  it.each([[1, 9], [2, 9], [3, 11]] as const)('size %i chevron is %ipx, not scaled (.rt-SelectIcon)', (size, icon) => {
+    renderWithTheme(<Example size={size} />, { scaling: '110%' })
+    const trigger = screen.getByTestId('trigger') as unknown as TestNode
+    // The chevron's box is the trigger's only square View
+    const squares = trigger.findAll((n) => typeof n.type === 'string' && n !== trigger && flat(n).width !== undefined && flat(n).width === flat(n).height)
+    expect(flat(squares[0]).width).toBe(icon)
+  })
+
+  it('a disabled trigger keeps the placeholder color (gray-a10)', () => {
+    renderWithTheme(<Example disabled />)
+    expect(flat(screen.getByText('Pick a fruit')).color).toBe(slate.light.a10)
+  })
+
+  it('item-aligned content has no animation: hidden until placed, gone as soon as it closes', () => {
+    renderWithTheme(<Example defaultValue="apple" />)
+    measureTrigger()
+    fireEvent.press(screen.getByTestId('trigger'))
+    expect(flat(screen.getByTestId('content', { includeHiddenElements: true })).opacity).toBe(0)
+    layoutContent(200, 140)
+    fireEvent.press(screen.getByTestId('orange', { includeHiddenElements: true }))
+    expect(screen.queryByTestId('content', { includeHiddenElements: true })).toBeNull()
+  })
+
+  it('popper content keeps the .rt-PopperContent animation: still mounted while it exits', () => {
+    renderWithTheme(<Example defaultValue="apple" position="popper" />)
+    measureTrigger()
+    fireEvent.press(screen.getByTestId('trigger'))
+    layoutContent(200, 140)
+    fireEvent.press(screen.getByTestId('orange', { includeHiddenElements: true }))
+    expect(screen.queryByTestId('content', { includeHiddenElements: true })).not.toBeNull()
+  })
+
   it('stays hidden until the trigger has been measured', () => {
     renderWithTheme(<Example defaultOpen position="popper" />)
     layoutContent(120, 140)
@@ -99,6 +133,47 @@ describe('Select (select.css)', () => {
     expect(flat(screen.getByTestId('content'))).toMatchObject({ top: 416 - (8 + 32 + 17 + 32 + 16) })
     // x: trigger x + its padding-x − content padding − gutter
     expect(flat(screen.getByTestId('content')).left).toBe(40 + 12 - 8 - 24)
+  })
+
+  it('item-aligned counts the space-2 above a label that directly follows an item, not above a group\'s first label', () => {
+    renderWithTheme(
+      <Select.Root defaultValue="c">
+        <Select.Trigger testID="trigger" />
+        <Select.Content testID="content">
+          <Select.Item value="a">A</Select.Item>
+          <Select.Label>After an item</Select.Label>
+          <Select.Item value="b">B</Select.Item>
+          <Select.Group>
+            <Select.Label>First in its group</Select.Label>
+            <Select.Item value="c">C</Select.Item>
+          </Select.Group>
+        </Select.Content>
+      </Select.Root>,
+    )
+    measureTrigger()
+    fireEvent.press(screen.getByTestId('trigger'))
+    layoutContent(200, 300)
+    // padding 8 + item 32 + (space-2 8 + label 32) + item 32 + label 32 + half an item 16
+    expect(flat(screen.getByTestId('content'))).toMatchObject({ top: 416 - (8 + 32 + 40 + 32 + 32 + 16) })
+  })
+
+  it('item-aligned counts a row that appeared later where it sits, above the selected item', () => {
+    const tree = (more: boolean) => (
+      <Select.Root defaultValue="b">
+        <Select.Trigger testID="trigger" />
+        <Select.Content testID="content">
+          {more ? <Select.Item value="a">A</Select.Item> : null}
+          <Select.Item value="b">B</Select.Item>
+        </Select.Content>
+      </Select.Root>
+    )
+    const { rerender } = renderWithTheme(tree(false))
+    rerender(<Theme appearance="light">{tree(true)}</Theme>)
+    measureTrigger()
+    fireEvent.press(screen.getByTestId('trigger'))
+    layoutContent(200, 200)
+    // The new first row pushes the selected one down by an item: padding 8 + item 32 + half an item 16
+    expect(flat(screen.getByTestId('content'))).toMatchObject({ top: 416 - (8 + 32 + 16) })
   })
 
   it('item-aligned keeps a per-side collisionPadding', () => {
