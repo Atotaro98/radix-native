@@ -135,7 +135,7 @@ States and colours:
 | Content | `bottom` | `start` | 4 | 0 | 10 |
 | SubContent | `right` (forced, RTL `left`) | `start` | 1 | `-4 × size` | 10 |
 
-The −4 / −8 alignOffset equals the content padding, so the first sub-item lines up with the SubTrigger.
+The alignOffset is `-4 × size` (−4 / −8), not scaled by `--scaling`.
 
 ## 5. Menu behaviour (primitive `Menu`)
 

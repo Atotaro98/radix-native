@@ -28,6 +28,10 @@ _Avoid_: style props, box props
 Everything that decides how a piece of text renders: size, line height, letter spacing, font face, font style, font scaling cap, wrapping, and what it inherits from or passes on to nested text. It also gives the lengths and radius Radix writes relative to the text size (in em), measured on the text's own size. Every text-rendering module, including controls with internal labels, gets its Text style from one place.
 _Avoid_: typography (for the whole concept), font props, text config
 
+**Leading trim**:
+Removing the space a line of text adds above its capitals and below its baseline, so text lines up with what is next to it (Radix `trim`). The Text style gives both lengths; a text takes them as its `trim`, and a container that trims its own edge by its text (DataList) reads them.
+_Avoid_: text trim (for the lengths), cap height offset
+
 **Text role**:
 The typographic part a piece of text plays, taken from Radix: `default`, `heading`, `code`, `strong`, `em` or `quote`. Each role carries its own font family, relative size, style, weight and letter-spacing offset.
 _Avoid_: font role, text variant, text type
@@ -116,12 +120,16 @@ _Avoid_: card item, option card
 Columns whose width comes from their cells, as CSS grid and table layout do on the web: every cell reports its natural width, the columns are resolved from them (all as wide as the widest, or a table's own rules), and nothing is shown until every cell has reported. DataList labels, SegmentedControl items and Table columns.
 _Avoid_: auto columns, widest cells (for the whole concept), column registry
 
+**Position**:
+Where a part sits among its siblings in a compound component: its index, the count, and whether it is first or last — what CSS reads with `:first-child`, `:last-child` and `:nth-child`. A Table's sections, rows and cells, a DataList's items, a SegmentedControl's items. A fragment's children are siblings of what is around it.
+_Avoid_: index props, row context, placement (that is an Overlay's)
+
 **Drag session**:
 One touch on a Slider from finger down to release: which thumb it moves (the closest, followed when thumbs cross), how the values change along the way, and whether it commits at the end (only when the values changed).
 _Avoid_: gesture, pan
 
 **Collection**:
-The parts of a compound component as its root knows them, wherever they sit in the tree, including inside a consumer's own component. A Select's rows and a menu's indicator rows.
+The parts of a compound component as its root knows them, in tree order, wherever they sit in the tree, including inside a consumer's own component and when they appear later. A Select's rows and a menu's indicator rows.
 _Avoid_: registry, children (for registered parts), item list
 
 ## Overlays
@@ -138,9 +146,21 @@ _Avoid_: modal (on its own), dialog (for the whole category)
 Where an Anchored overlay's content is drawn and how much room it has, decided from its anchor, the content's size and the device: the window minus the safe area and the keyboard, the layout direction, and where its portal host starts. It follows Radix's Popper rules, or, for a Select, puts the selected row over the trigger (item-aligned).
 _Avoid_: position (for the whole concept), layout, popper (for item-aligned)
 
+**Layer**:
+One open Anchored overlay in its portal host's stack, in the order they opened. A touch outside dismisses the non-modal layers from the top down until one is modal or contains the touch; the back button dismisses the top one alone.
+_Avoid_: dismissable, z-index, stack entry
+
+**Device**:
+What an open Anchored overlay reads from the phone apart from its own measurements: the window, the keyboard's top and the layout direction, and when any of them changed.
+_Avoid_: environment (that is the full input of a Placement), platform
+
 **Presence**:
 An Overlay staying mounted after it closes until its exit animation has ended, and appearing or disappearing at once under Reduce Motion.
 _Avoid_: mounted state, visibility
+
+**Follow**:
+A drawn value moving to its state's new target over a timing, as a CSS `transition` does: a Switch's thumb, a SegmentedControl's indicator and fades. It jumps under Reduce Motion and while the layout it depends on is still being measured.
+_Avoid_: transition (CSS only), animation (for the whole concept)
 
 **Anchored overlay**:
 An Overlay placed relative to the element that triggered it, its anchor: Popover, Tooltip, HoverCard, DropdownMenu, ContextMenu and the content of a Select. Popover and HoverCard are not modal: touching outside closes them and still reaches what is underneath. Menus and Select block that touch.

@@ -17,6 +17,7 @@ import { Link } from 'radix-native'
 | underline | `'auto' \| 'always' \| 'hover' \| 'none'` | `'auto'` |
 | color, highContrast | `AccentColor`, `boolean` | — |
 | truncate | `boolean` | — |
+| trim | `'normal' \| 'start' \| 'end' \| 'both'` | — |
 | maxFontSizeMultiplier | `number` | — |
 | allowFontScaling | `boolean` | `true` |
 
@@ -38,3 +39,5 @@ Inside running text, `Link` without `size` inherits the parent size, and `underl
   By continuing you accept the <Link href="https://example.com/terms">terms</Link>.
 </Text>
 ```
+
+Inside text with a `color` (and no `highContrast`), a Link without `color` is that color at step 12, underlined (Radix `link.css`). `trim` is ignored on nested links.

@@ -154,8 +154,8 @@ Selected-but-not-highlighted items have no background — only the check indicat
 
 ## RN notes
 
-- Our decision: Anchored overlay with `position="popper"` as default; `item-aligned` dropped. This **differs from
-  Radix's default** (`item-aligned`); list in `llm/differences.md`. With popper, Radix gives `min-width = trigger width`,
+- Anchored overlay; the default is `position="item-aligned"` as in Radix (a strategy of `utils/anchoredPlacement`),
+  `popper` on request. With popper, Radix gives `min-width = trigger width`,
   `sideOffset=4`, `align='start'`, `collisionPadding=10`.
 - Trigger is a Variant recipe of its own (surface / classic / soft / ghost) closely matching TextField/Button metrics;
   classic gradients need `ClassicOverlay`-style approximation; ghost's negative margins should be ported like Button ghost.

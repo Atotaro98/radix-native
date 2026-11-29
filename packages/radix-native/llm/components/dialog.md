@@ -13,7 +13,7 @@ import { Dialog } from 'radix-native'
 - **Dialog.Root**: `open`, `defaultOpen` (false), `onOpenChange`.
 - **Dialog.Trigger**: one element; its `onPress` toggles the dialog (Radix: always `asChild`).
 - **Dialog.Content**: `size` (`1-4`, default 3: padding 12/16/24/32, radius-4/4/5/5), `align` (`'start' | 'center'`), `width`, `minWidth`, `maxWidth` (600), `height`, `minHeight`, `maxHeight`, `onEscapeKeyDown` (Android back; `preventDefault()` keeps it open).
-- **Dialog.Title**: Heading size 5, `mb={3}`, leading trimmed above the first line.
+- **Dialog.Title**: Heading size 5, `mb={3}`, `trim="start"` (leading trimmed above the first line, at any size).
 - **Dialog.Description**: Text size 3.
 - **Dialog.Close**: one element; its `onPress` closes.
 

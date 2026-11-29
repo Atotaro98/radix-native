@@ -10,8 +10,9 @@ import { CheckboxCards } from 'radix-native'
 </CheckboxCards.Root>
 ```
 
-Root props: `size` (1-3), `variant` (`'surface' | 'classic'`), `color`, `highContrast`, `columns`, `gap`, `value`/`defaultValue`, `onValueChange`, `disabled`.
-Item props: `value` (string, required), `disabled` (a disabled group always wins), `children`.
+Root props: `size` (1-3), `variant` (`'surface' | 'classic'`), `color`, `highContrast`, `columns` (default: auto-fit, ≥ 200px per card), `gap`, `value`/`defaultValue`, `onValueChange`, `disabled`.
+Item props: `value` (string, required), `disabled` (a disabled group always wins), `children`, `m, mx, my, mt, mr, mb, ml`.
+Item text size per `size`: 14 / 14 / 16px.
 
 ## Layout and Inset
 

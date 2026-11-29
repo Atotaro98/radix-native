@@ -64,7 +64,7 @@ Icons without a `color` prop get the slot's color (RN has no `currentColor`); ra
 
 ## Focus behavior
 
-Border color changes to `accent-8` on focus, plus a 1px inner ring (1px border + 1px ring = Radix's 2px outline). The `soft` variant uses a transparent border when unfocused (always reserves 1px space to prevent layout shift). `disabled` is exposed on the `TextInput` itself (`editable={false}` + `accessibilityState.disabled`); disabling a focused field drops the focus ring. `readOnly` / `editable={false}` look disabled, as Radix's `:read-only` (gray text, gray-a2 tint, gray-8 focus ring), but are not reported as disabled.
+Border color changes to `accent-8` on focus, plus a 1px inner ring (1px border + 1px ring = Radix's 2px outline). The `soft` variant has no border until focused; the padding gives up the 1px, so text does not move. `disabled` is exposed on the `TextInput` itself (`editable={false}` + `accessibilityState.disabled`); disabling a focused field drops the focus ring. `readOnly` / `editable={false}` look disabled, as Radix's `:read-only` (gray text, gray-a2 tint, gray-8 focus ring), but are not reported as disabled.
 
 ## Variant color behavior
 

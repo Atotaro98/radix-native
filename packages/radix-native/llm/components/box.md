@@ -14,6 +14,7 @@ import { Box } from 'radix-native'
 | width, height, minWidth, minHeight, maxWidth | `SpaceToken` | — |
 | flexGrow, flexShrink | `number` | — |
 | overflow | `'hidden' \| 'visible' \| 'scroll'` | — |
+| display | `'none' \| 'block'` | `'block'` |
 | m, mx, my, mt, mr, mb, ml | `MarginToken` | — |
 
 ## Examples

@@ -26,3 +26,5 @@ import { HoverCard } from 'radix-native'
 ```
 
 Closes on an outside touch (which still reaches what's underneath) or the Android back button.
+
+Shadow: Radix --shadow-4 (lighter than Popover's --shadow-5).

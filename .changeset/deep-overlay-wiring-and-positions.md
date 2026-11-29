@@ -1,0 +1,26 @@
+---
+'radix-native': minor
+---
+
+- Text and Heading: `trim` (`start`, `end`, `both`) now removes the leading, as documented. Dialog.Title and AlertDialog.Title trim at every `size`, not only the default one, and keep their own `mt`.
+- Select: an item, label or separator that appears after the list was first rendered (shown by a condition) is counted where it sits, so the selected item still opens over the trigger.
+- Popover, Tooltip, HoverCard, menus and Select: content opened while the keyboard is already up stays above it (where React Native reports the keyboard, `Keyboard.metrics`).
+- Table, DataList and SegmentedControl: rows, items and cells written inside a fragment get their own position (last-row divider, trimmed edges, rounded ends) instead of sharing one.
+- Switch: the thumb jumps instead of sliding under Reduce Motion, like SegmentedControl's indicator.
+- Avatar: a `fallback` that is one of the library's own components is no longer handed a color string as its `color`, and an icon that sets its own `color` keeps it.
+- DropdownMenu, ContextMenu and Select: a Label directly after an item sits `space-2` below it, as in Radix; an item-aligned Select counts that space.
+- SegmentedControl: the indicator no longer slides in from the first item when the control first appears with another item selected.
+- Internal: the open overlays' layer rules and the device they read are modules of their own, with tests for the keyboard, rotation and a Popover inside a Dialog; one module tells a part its position among its siblings; one hook moves a value to its state's target; the leading trim and the height of a line come from the Text style.
+- Radix parity. Several of these change sizes and colors you will see without changing your code:
+  - Code is 0.9025em of its text (ghost 0.95em) and solid Code fills with `accent-a9`. A Kbd on its own is 12px. Code, Em, Quote and Kbd nested in text add that text's letter spacing.
+  - Link, Code and high-contrast Text without `color` take the surrounding text's color. Link accepts `trim`.
+  - Spinner keeps its children's box while loading, with the spinner centred over it.
+  - Grid: `justify` no longer aligns cells (it is the grid's `justify-content`), and `align` accepts `'baseline'`. Box, Flex and Grid accept `display`.
+  - Ghost Button and IconButton use Radix's ghost padding, have no fixed height and take negative margins equal to that padding. Icons in other Button variants are drawn at 0.9 opacity.
+  - CheckboxCards and RadioCards: item text is one step smaller (14 / 14 / 16px), RadioCards content is centred, CheckboxCards wraps at 200px per card, and items take margin props.
+  - TextArea has a min-height of 48 / 64 / 80px. Borders no longer add 2px to Button, Badge, TextField and TextArea.
+  - Switch has a pressed track and a 140ms thumb. A pressed Card and CheckboxCards item get Radix's pressed fill.
+  - Progress: indeterminate follows Radix (grows once, then pulses) and gains `duration`.
+  - Tabs and TabNav: no gap inside a trigger.
+  - Menus and Select: the Content's `color` no longer colors item text; a SubTrigger's chevron stays gray-12; the sub-menu `alignOffset` and the Select chevron are not scaled. A disabled Select trigger keeps its placeholder color, and an item-aligned Select opens without animation.
+  - HoverCard has a lighter shadow than Popover. A Table row's divider adds no height.

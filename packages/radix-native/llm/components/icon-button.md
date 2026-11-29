@@ -34,6 +34,8 @@ Same as Button but square (width = height) and no text wrapping.
 | 3 | 40 | 8px | 20px |
 | 4 | 48 | 12px | 24px |
 
+Ghost has no fixed size: the icon plus the ghost padding, and negative margins equal to that padding (Radix). Its touch target is computed for a 16px icon.
+
 ## Icon color
 
 Children receive `color` prop via `cloneElement`, so icon components that accept a `color` prop will automatically match the button's variant color:

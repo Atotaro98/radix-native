@@ -36,6 +36,8 @@ import { Avatar } from 'radix-native'
 | 8 | 128 | 35px | 35px |
 | 9 | 160 | 60px | 60px |
 
+The two-letter size applies to a string fallback of exactly two characters (Radix `rt-two-letters`); any other fallback uses the one-letter size.
+
 ## Examples
 
 ```tsx
