@@ -3,7 +3,7 @@ import { Keyboard, Modal, Pressable, Text } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { renderWithTheme } from './helpers/render'
 import { flat } from './helpers/queries'
-import { FakeAnchor, fakeDevice, layout, type WindowRect } from './helpers/overlay'
+import { FakeAnchor, fakeDevice, layout, settleExits, type WindowRect } from './helpers/overlay'
 import { nativeDevice, OverlayDeviceContext } from '../components/internal/overlayDevice'
 import { Popover } from '../components/overlays/Popover'
 import { Dialog } from '../components/overlays/Dialog'
@@ -34,6 +34,8 @@ function open(fake: Fake, rect: { current: WindowRect }, theme: Omit<ThemeProps,
 }
 
 const content = () => flat(screen.getByTestId('content', { includeHiddenElements: true }))
+
+settleExits()
 
 describe('an open Anchored overlay follows the device', () => {
   it('moves above its anchor when the keyboard covers the room below, and back when it hides', () => {
@@ -70,14 +72,12 @@ describe('an open Anchored overlay follows the device', () => {
   })
 
   it('stops listening to the device once its exit has ended', () => {
-    jest.useFakeTimers()
     const fake = fakeDevice()
     open(fake, { current: [40, 300, 90, 32] })
     expect(fake.watchers()).toBe(1)
     fireEvent(screen.getByTestId('content'), 'accessibilityEscape')
     act(() => { jest.advanceTimersByTime(500) })
     expect(fake.watchers()).toBe(0)
-    jest.useRealTimers()
   })
 })
 

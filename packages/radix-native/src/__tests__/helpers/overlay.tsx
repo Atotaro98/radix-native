@@ -86,3 +86,16 @@ export function fakeDevice(initial: Partial<DeviceState> = {}) {
     watchers: () => listeners.size,
   }
 }
+
+/**
+ * Call at the top of a suite that closes overlays: the exit animation of a
+ * closed overlay ends on a timer, after the test's own `act`. This runs the
+ * suite on fake timers and ends the pending exits inside `act` after each test.
+ */
+export function settleExits() {
+  beforeEach(() => { jest.useFakeTimers() })
+  afterEach(() => {
+    act(() => { jest.runOnlyPendingTimers() })
+    jest.useRealTimers()
+  })
+}

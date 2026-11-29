@@ -3,6 +3,7 @@ import { Modal, Pressable, Text, View } from 'react-native'
 import { act, fireEvent, screen } from '@testing-library/react-native'
 import { renderWithTheme } from './helpers/render'
 import { flat } from './helpers/queries'
+import { settleExits } from './helpers/overlay'
 import { Dialog } from '../components/overlays/Dialog'
 import { AlertDialog } from '../components/overlays/AlertDialog'
 import { Inset } from '../components/layout/Inset'
@@ -23,6 +24,8 @@ function Example(props: Partial<React.ComponentProps<typeof Dialog.Root>> & { si
 }
 
 const modal = () => screen.UNSAFE_getByType(Modal)
+
+settleExits()
 
 describe('Dialog (base-dialog.css)', () => {
   it('opens from the Trigger and closes from Close', () => {

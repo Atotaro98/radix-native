@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native'
 import { fireEvent, screen } from '@testing-library/react-native'
 import { renderWithTheme } from './helpers/render'
 import { flat } from './helpers/queries'
-import { FakeAnchor, layout, touchWindow } from './helpers/overlay'
+import { FakeAnchor, layout, settleExits, touchWindow } from './helpers/overlay'
 import { Popover } from '../components/overlays/Popover'
 import { Theme } from '../theme/Theme'
 
@@ -22,6 +22,8 @@ function Example(props: Partial<React.ComponentProps<typeof Popover.Root>>) {
 }
 
 const layoutContent = (width = 200, height = 120) => layout('content', width, height)
+
+settleExits()
 
 describe('Popover', () => {
   it('is placed from Popover.Anchor when there is one, also after the Trigger is pressed', () => {
