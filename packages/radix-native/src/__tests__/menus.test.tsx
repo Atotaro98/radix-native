@@ -3,7 +3,7 @@ import { Text, View } from 'react-native'
 import { fireEvent, screen } from '@testing-library/react-native'
 import { renderWithTheme } from './helpers/render'
 import { flat, type TestNode } from './helpers/queries'
-import { FakeAnchor, layout, measureAs } from './helpers/overlay'
+import { FakeAnchor, layout, measureAs, settleExits } from './helpers/overlay'
 import { red, slate } from '../tokens/colors'
 import { DropdownMenu } from '../components/overlays/DropdownMenu'
 import { ContextMenu } from '../components/overlays/ContextMenu'
@@ -44,6 +44,8 @@ const open = () => {
   layout('content', 220, 300)
 }
 const row = (id: string) => screen.getByTestId(id, { includeHiddenElements: true })
+
+settleExits()
 
 describe('DropdownMenu (base-menu.css)', () => {
   it('opens below the trigger, aligned to its start, 4px away', () => {

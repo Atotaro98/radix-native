@@ -3,7 +3,7 @@ import { Text } from 'react-native'
 import { fireEvent, screen } from '@testing-library/react-native'
 import { renderWithTheme } from './helpers/render'
 import { flat, type TestNode } from './helpers/queries'
-import { layout, measureAs } from './helpers/overlay'
+import { layout, measureAs, settleExits } from './helpers/overlay'
 import { Select } from '../components/forms/Select'
 import { Theme } from '../theme/Theme'
 import { slate } from '../tokens/colors'
@@ -32,6 +32,8 @@ function Example(props: Partial<React.ComponentProps<typeof Select.Root>> & { po
     </Select.Root>
   )
 }
+
+settleExits()
 
 describe('Select (select.css)', () => {
   it('shows the placeholder, then the selected item text before the list ever opened (items in a component of their own)', () => {
